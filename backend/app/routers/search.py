@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.auth import get_current_user
 from app.database import get_db
-from app.models import Bin, BinContent, Item, User
+from app.item_search import find_item_ids_for_search, search_tokens
+from app.models import BinContent, User
 from app.schemas import ItemBinSearchHit
 
 router = APIRouter(prefix="/api/search", tags=["search"])
@@ -27,13 +28,14 @@ def search_items_in_bins(
             detail=f"Search term must be at least {MIN_QUERY_LEN} characters",
         )
 
-    pattern = f"%{term}%"
-    item_ids = [
-        row[0]
-        for row in db.query(Item.id)
-        .filter(Item.name.ilike(pattern) | Item.category.ilike(pattern))
-        .all()
-    ]
+    tokens = search_tokens(term, min_query_len=MIN_QUERY_LEN)
+    if not tokens:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Search term must be at least {MIN_QUERY_LEN} characters",
+        )
+
+    item_ids = find_item_ids_for_search(db, tokens)
     if not item_ids:
         return []
 
