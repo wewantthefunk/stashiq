@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING, Literal, Sequence
 
 from rapidfuzz.distance import Levenshtein
 from sqlalchemy.orm import Session
@@ -12,6 +12,8 @@ from app.models import BinContent, Item
 
 if TYPE_CHECKING:
     import uuid
+
+MatchKind = Literal["exact", "fuzzy"]
 
 _TOKEN_SPLIT = re.compile(r"[\s\-_/.,;:+|&()]+")
 
@@ -41,6 +43,12 @@ def _field_words(*parts: str | None) -> list[str]:
     return words
 
 
+def _item_haystack(item: Item) -> tuple[str, list[str]]:
+    haystack = " ".join(p for p in (item.name, item.category, item.sku) if p)
+    words = _field_words(item.name, item.category, item.sku)
+    return haystack, words
+
+
 def _max_edit_distance(token: str, candidate: str) -> int:
     n = min(len(token), len(candidate))
     if n <= 3:
@@ -50,19 +58,33 @@ def _max_edit_distance(token: str, candidate: str) -> int:
     return 2
 
 
+def token_exact_matches(token: str, haystack: str, words: Sequence[str]) -> bool:
+    """Token matches without typos or loose reverse-substring rules."""
+    q = token.lower()
+    h = haystack.lower()
+    if len(q) < 3:
+        return q in h
+    if q in h:
+        return True
+    for word in words:
+        if q == word or q in word:
+            return True
+    return False
+
+
 def token_fuzzy_matches(token: str, haystack: str, words: Sequence[str]) -> bool:
-    """True if token matches haystack exactly, by substring, or within edit-distance tolerance."""
+    """True if token matches exactly or within edit-distance tolerance."""
+    if token_exact_matches(token, haystack, words):
+        return True
+
     q = token.lower()
     h = haystack.lower()
 
     if len(q) < 3:
         return q in h
 
-    if q in h:
-        return True
-
     for word in words:
-        if q in word or word in q:
+        if word in q:
             return True
         limit = _max_edit_distance(q, word)
         if limit == 0:
@@ -72,7 +94,6 @@ def token_fuzzy_matches(token: str, haystack: str, words: Sequence[str]) -> bool
         if Levenshtein.distance(q, word) <= limit:
             return True
 
-    # Near-match when the token aligns inside a longer catalog word (e.g. sccer → soccer).
     for word in words:
         if len(word) < len(q):
             continue
@@ -87,22 +108,44 @@ def token_fuzzy_matches(token: str, haystack: str, words: Sequence[str]) -> bool
     return False
 
 
-def item_matches_tokens(item: Item, tokens: Sequence[str]) -> bool:
-    haystack = " ".join(
-        p for p in (item.name, item.category, item.sku) if p
-    )
-    words = _field_words(item.name, item.category, item.sku)
+def item_matches_tokens_exact(item: Item, tokens: Sequence[str]) -> bool:
+    haystack, words = _item_haystack(item)
+    return all(token_exact_matches(t, haystack, words) for t in tokens)
+
+
+def item_matches_tokens_fuzzy(item: Item, tokens: Sequence[str]) -> bool:
+    haystack, words = _item_haystack(item)
     return all(token_fuzzy_matches(t, haystack, words) for t in tokens)
 
 
-def find_item_ids_for_search(
+def classify_item_match(
+    item: Item, tokens: Sequence[str]
+) -> MatchKind | None:
+    if item_matches_tokens_exact(item, tokens):
+        return "exact"
+    if item_matches_tokens_fuzzy(item, tokens):
+        return "fuzzy"
+    return None
+
+
+def find_matching_items(
     db: Session, tokens: Sequence[str]
-) -> list[uuid.UUID]:
-    """Items with stock in at least one bin that match all search tokens."""
+) -> dict[uuid.UUID, MatchKind]:
+    """Items with stock in at least one bin, labeled exact vs fuzzy."""
     items = (
         db.query(Item)
         .join(BinContent, BinContent.item_id == Item.id)
         .distinct()
         .all()
     )
-    return [item.id for item in items if item_matches_tokens(item, tokens)]
+    matched: dict[uuid.UUID, MatchKind] = {}
+    for item in items:
+        kind = classify_item_match(item, tokens)
+        if kind is not None:
+            matched[item.id] = kind
+    return matched
+
+
+def search_hit_sort_key(match_kind: MatchKind, bin_id: str) -> tuple[int, str]:
+    tier = 0 if match_kind == "exact" else 1
+    return (tier, bin_id)

@@ -8,6 +8,7 @@ import {
   searchItemsInBins,
 } from "../api/client";
 import type { BinSummary, ItemBinSearchHit, Location } from "../api/types";
+import { BinEmptyBadge } from "../components/BinEmptyBadge";
 import { useAuth } from "../context/AuthContext";
 
 /** null = all locations; "" = unassigned only; otherwise a location id */
@@ -207,13 +208,24 @@ export function HomePage() {
             <li key={bin.id}>
               <Link
                 to={`/bins/${encodeURIComponent(bin.id)}`}
-                className="block rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 hover:border-amber-500/50"
+                className={`block rounded-xl border px-4 py-3 transition ${
+                  bin.is_empty
+                    ? "border-dashed border-slate-700/90 bg-slate-900/50 hover:border-slate-500"
+                    : "border-slate-800 bg-slate-900 hover:border-amber-500/50"
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-white">{bin.name}</span>
-                  <span className="rounded-md bg-slate-800 px-2 py-0.5 font-mono text-xs text-amber-300">
-                    {bin.id}
+                  <span
+                    className={`font-semibold ${bin.is_empty ? "text-slate-300" : "text-white"}`}
+                  >
+                    {bin.name}
                   </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {bin.is_empty && <BinEmptyBadge />}
+                    <span className="rounded-md bg-slate-800 px-2 py-0.5 font-mono text-xs text-amber-300">
+                      {bin.id}
+                    </span>
+                  </div>
                 </div>
                 {bin.location && (
                   <p className="mt-1 text-left text-xs text-emerald-400/90">

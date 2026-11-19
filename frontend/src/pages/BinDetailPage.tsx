@@ -9,6 +9,7 @@ import {
   listItems,
 } from "../api/client";
 import type { BinDetail, InventoryAction, Item } from "../api/types";
+import { BinEmptyBadge } from "../components/BinEmptyBadge";
 import { useAuth } from "../context/AuthContext";
 
 export function BinDetailPage() {
@@ -135,8 +136,8 @@ export function BinDetailPage() {
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
           In this bin
         </h3>
-        {bin.contents.length === 0 ? (
-          <p className="text-sm text-slate-500">Nothing counted yet.</p>
+        {bin.is_empty ? (
+          <p className="text-sm text-slate-500">No equipment in this bin yet.</p>
         ) : (
           <ul className="space-y-3">
             {bin.contents.map((row) => {
@@ -301,7 +302,10 @@ function BinHeader({ bin, binId }: { bin: BinDetail; binId: string }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <div>
-        <p className="font-mono text-xs text-amber-300">{bin.id}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-mono text-xs text-amber-300">{bin.id}</p>
+          {bin.is_empty && <BinEmptyBadge />}
+        </div>
         <h2 className="text-2xl font-bold text-white">{bin.name}</h2>
         {bin.location && (
           <p className="mt-1 text-sm text-emerald-400/90">

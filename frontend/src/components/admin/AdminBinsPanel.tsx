@@ -10,6 +10,7 @@ import {
   updateBin,
 } from "../../api/client";
 import type { BinSummary, Location } from "../../api/types";
+import { BinEmptyBadge } from "../BinEmptyBadge";
 import { useAuth } from "../../context/AuthContext";
 
 export function AdminBinsPanel() {
@@ -190,10 +191,17 @@ export function AdminBinsPanel() {
           {bins.map((bin) => (
             <li
               key={bin.id}
-              className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 px-3 py-2"
+              className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
+                bin.is_empty
+                  ? "border-dashed border-slate-700/90 bg-slate-950/40"
+                  : "border-slate-800"
+              }`}
             >
               <div className="min-w-0 flex-1 text-left">
-                <p className="truncate font-medium text-white">{bin.name}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="truncate font-medium text-white">{bin.name}</p>
+                  {bin.is_empty && <BinEmptyBadge />}
+                </div>
                 <p className="font-mono text-xs text-amber-300">{bin.id}</p>
                 <label className="mt-2 block text-xs text-slate-500">
                   Location

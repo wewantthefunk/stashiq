@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.auth import get_current_user
 from app.database import get_db
-from app.item_search import find_item_ids_for_search, search_tokens
-from app.models import BinContent, User
+from app.item_search import find_matching_items, search_hit_sort_key, search_tokens
+from app.models import Bin, BinContent, User
 from app.schemas import ItemBinSearchHit
 
 router = APIRouter(prefix="/api/search", tags=["search"])
@@ -35,8 +35,8 @@ def search_items_in_bins(
             detail=f"Search term must be at least {MIN_QUERY_LEN} characters",
         )
 
-    item_ids = find_item_ids_for_search(db, tokens)
-    if not item_ids:
+    matched = find_matching_items(db, tokens)
+    if not matched:
         return []
 
     rows = (
@@ -45,8 +45,7 @@ def search_items_in_bins(
             joinedload(BinContent.bin).joinedload(Bin.location),
             joinedload(BinContent.item),
         )
-        .filter(BinContent.item_id.in_(item_ids))
-        .order_by(BinContent.bin_id)
+        .filter(BinContent.item_id.in_(matched.keys()))
         .all()
     )
 
@@ -55,6 +54,10 @@ def search_items_in_bins(
             rows = [r for r in rows if r.bin.location_id is None]
         else:
             rows = [r for r in rows if r.bin.location_id == location_id]
+
+    rows.sort(
+        key=lambda row: search_hit_sort_key(matched[row.item_id], row.bin_id)
+    )
 
     return [
         ItemBinSearchHit(
