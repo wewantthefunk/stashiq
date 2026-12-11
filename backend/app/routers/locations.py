@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user, require_admin
+from app.auth import AuthContext, get_auth_context, require_admin
 from app.database import get_db
 from app.models import Location, User
 from app.schemas import LocationCreate, LocationRead
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/locations", tags=["locations"])
 @router.get("", response_model=list[LocationRead])
 def list_locations(
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(get_current_user)],
+    _: Annotated[AuthContext, Depends(get_auth_context)],
 ):
     return db.query(Location).order_by(Location.id).all()
 
@@ -23,7 +23,7 @@ def list_locations(
 def create_location(
     body: LocationCreate,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_admin)],
+    _: Annotated[AuthContext, Depends(require_admin)],
 ):
     existing = db.get(Location, body.id)
     if existing:
@@ -42,7 +42,7 @@ def create_location(
 def delete_location(
     location_id: str,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_admin)],
+    _: Annotated[AuthContext, Depends(require_admin)],
 ):
     row = db.get(Location, location_id)
     if row is None:

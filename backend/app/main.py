@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.database import (
     Base,
     engine,
+    migrate_api_keys_and_log_actor,
     migrate_bins_table,
     migrate_inventory_logs_add_action_id,
     migrate_inventory_logs_drop_bin_fk,
@@ -13,6 +14,7 @@ from app.database import (
 )
 from app.routers import (
     actions,
+    api_keys,
     auth,
     bins,
     config,
@@ -60,6 +62,7 @@ else:
     )
 
 app.include_router(actions.router)
+app.include_router(api_keys.router)
 app.include_router(auth.router)
 app.include_router(locations.router)
 app.include_router(bins.router)
@@ -79,6 +82,7 @@ def on_startup():
     migrate_bins_table()
     migrate_inventory_logs_add_action_id()
     migrate_inventory_logs_drop_bin_fk()
+    migrate_api_keys_and_log_actor()
 
 
 @app.get("/health")

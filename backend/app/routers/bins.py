@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth import get_current_user, require_admin
+from app.auth import AuthContext, get_auth_context, require_admin
 from app.database import get_db
 from app.models import Bin, BinContent, Location, User
 from app.schemas import BinCreate, BinDetail, BinSummary, BinUpdate, LocationRead
@@ -41,7 +41,7 @@ def _bin_summary(bin_row: Bin, *, is_empty: bool) -> dict:
 @router.get("", response_model=list[BinSummary])
 def list_bins(
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(get_current_user)],
+    _: Annotated[AuthContext, Depends(get_auth_context)],
     location_id: str | None = Query(default=None),
 ):
     q = db.query(Bin).options(joinedload(Bin.location)).order_by(Bin.id)
@@ -67,7 +67,7 @@ def list_bins(
 def create_bin(
     body: BinCreate,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_admin)],
+    _: Annotated[AuthContext, Depends(require_admin)],
 ):
     existing = db.get(Bin, body.id)
     if existing:
@@ -96,7 +96,7 @@ def create_bin(
 def delete_bin(
     bin_id: str,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_admin)],
+    _: Annotated[AuthContext, Depends(require_admin)],
 ):
     bin_row = db.get(Bin, bin_id)
     if bin_row is None:
@@ -117,7 +117,7 @@ def update_bin(
     bin_id: str,
     body: BinUpdate,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_admin)],
+    _: Annotated[AuthContext, Depends(require_admin)],
 ):
     bin_row = db.get(Bin, bin_id)
     if bin_row is None:
@@ -152,7 +152,7 @@ def update_bin(
 def get_bin(
     bin_id: str,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(get_current_user)],
+    _: Annotated[AuthContext, Depends(get_auth_context)],
 ):
     bin_row = (
         db.query(Bin)
@@ -192,7 +192,7 @@ def get_bin(
 def bin_qr_code(
     bin_id: str,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(get_current_user)],
+    _: Annotated[AuthContext, Depends(get_auth_context)],
 ):
     bin_row = db.get(Bin, bin_id)
     if bin_row is None:

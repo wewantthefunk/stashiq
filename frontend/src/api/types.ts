@@ -54,6 +54,26 @@ export type UserUpdatePayload = {
   password?: string;
 };
 
+export type ApiKeyCreatePayload = {
+  label: string;
+  role: "admin" | "operator";
+};
+
+export type ApiKeyListEntry = {
+  id: string;
+  label: string;
+  key_prefix: string;
+  role: "admin" | "operator";
+  created_at: string;
+  revoked_at: string | null;
+  last_used_at: string | null;
+  created_by_email: string;
+};
+
+export type ApiKeyCreatedResponse = ApiKeyListEntry & {
+  token: string;
+};
+
 export type InventoryAction = {
   id: string;
   name: string;
@@ -152,6 +172,7 @@ export type UserActivityReport = {
 };
 
 export type InventoryLog = {
+  api_key_id?: string | null;
   id: string;
   bin_id: string;
   bin_name: string;
@@ -159,7 +180,7 @@ export type InventoryLog = {
   action_name: string | null;
   item_id: string;
   item_name: string;
-  user_id: string;
+  user_id: string | null;
   username: string;
   change_amount: number;
   previous_quantity: number;

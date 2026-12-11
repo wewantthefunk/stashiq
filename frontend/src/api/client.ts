@@ -24,6 +24,9 @@ import type {
   UserProfile,
   UserActivityReport,
   UserUpdatePayload,
+  ApiKeyCreatePayload,
+  ApiKeyCreatedResponse,
+  ApiKeyListEntry,
 } from "./types";
 
 /** Empty base = same origin; Vite proxies /api to the backend (works from phone on LAN). */
@@ -319,5 +322,22 @@ export function adjustInventory(
   return request(`/api/bins/${encodeURIComponent(binId)}/adjust`, {
     method: "POST",
     body: JSON.stringify(payload),
+  }, token);
+}
+
+export function listApiKeys(token: string) {
+  return request<ApiKeyListEntry[]>("/api/api-keys", {}, token);
+}
+
+export function createApiKey(payload: ApiKeyCreatePayload, token: string) {
+  return request<ApiKeyCreatedResponse>("/api/api-keys", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  }, token);
+}
+
+export function revokeApiKey(keyId: string, token: string) {
+  return request<void>(`/api/api-keys/${encodeURIComponent(keyId)}`, {
+    method: "DELETE",
   }, token);
 }

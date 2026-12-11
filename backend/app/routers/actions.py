@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user, require_admin
+from app.auth import AuthContext, get_auth_context, require_admin
 from app.database import get_db
 from app.models import Action, User
 from app.schemas import ActionCreate, ActionRead
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/actions", tags=["actions"])
 @router.get("", response_model=list[ActionRead])
 def list_actions(
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(get_current_user)],
+    _: Annotated[AuthContext, Depends(get_auth_context)],
 ):
     return db.query(Action).order_by(Action.id).all()
 
@@ -23,7 +23,7 @@ def list_actions(
 def create_action(
     body: ActionCreate,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_admin)],
+    _: Annotated[AuthContext, Depends(require_admin)],
 ):
     existing = db.get(Action, body.id)
     if existing:
@@ -42,7 +42,7 @@ def create_action(
 def delete_action(
     action_id: str,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_admin)],
+    _: Annotated[AuthContext, Depends(require_admin)],
 ):
     row = db.get(Action, action_id)
     if row is None:

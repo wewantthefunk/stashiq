@@ -187,6 +187,7 @@ stashiq/
 | Area | Endpoints |
 |------|-----------|
 | Auth | `POST /api/auth/login`, `GET/POST /api/auth/invite`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `GET /api/auth/me` |
+| API keys | `GET/POST /api/api-keys`, `DELETE /api/api-keys/{id}`, `GET /api/api-keys/me` (admin manages keys; agents use `Authorization: Bearer stiq_…`) |
 | Users | `GET/POST /api/users`, `POST /api/users/{id}/resend-invite`, `PATCH/DELETE /api/users/{id}` (admin) |
 | Locations | `GET/POST /api/locations`, `DELETE /api/locations/{id}` |
 | Bins | `GET/POST /api/bins`, `PATCH/DELETE /api/bins/{id}`, `GET /api/bins/{id}`, `GET /api/bins/{id}/qr` (`?location_id=` on list; delete requires empty bin) |
@@ -201,3 +202,15 @@ New users are invited by **email** (no password on create). They open `/welcome?
 Signed-in users can change password under **Account**. **Forgot password** always responds with a generic message (never returns a reset link). When the account exists, the password is rotated and an email is sent if SMTP is configured. Without SMTP, users need an admin **Resend invite** to obtain a link manually.
 
 All routes except login, forgot-password, invite verify/accept, and health require `Authorization: Bearer <token>`.
+
+### API keys (agents & automation)
+
+Admins create keys under **Admin → API keys**. The full key (`stiq_…`) is shown **once**; only a short prefix is stored in the UI afterward. Keys are hashed on the server (optional `API_KEY_PEPPER` in `.env`, defaults to `JWT_SECRET`).
+
+Use the same header as a login JWT:
+
+```bash
+curl -s -H "Authorization: Bearer stiq_YOUR_KEY_HERE" http://localhost:8001/api/bins
+```
+
+Give agents **operator** keys unless they must change catalog or locations. Revoke a key anytime; audit log entries show `API key · <label>` when a key adjusts inventory.

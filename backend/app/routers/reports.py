@@ -6,46 +6,15 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import AuthContext, get_auth_context
 from app.database import get_db
-from app.models import Action, Bin, InventoryLog, Item, User
+from app.log_views import inventory_log_row_to_view
+from app.models import Action, ApiKey, Bin, InventoryLog, Item, User
 from app.schemas import ActionSummaryItem, InventoryLogView, UserActivityReport
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
 MAX_ROWS = 1000
-
-
-def _log_rows_to_views(
-    rows: list[tuple],
-) -> list[InventoryLogView]:
-    return [
-        InventoryLogView(
-            id=log.id,
-            bin_id=log.bin_id,
-            bin_name=bin_name or f"{log.bin_id} (removed)",
-            action_id=log.action_id,
-            action_name=(
-                action_name
-                if action_name
-                else (
-                    f"{log.action_id} (removed)"
-                    if log.action_id
-                    else None
-                )
-            ),
-            item_id=log.item_id,
-            item_name=item_name,
-            user_id=log.user_id,
-            username=username,
-            change_amount=log.change_amount,
-            previous_quantity=log.previous_quantity,
-            new_quantity=log.new_quantity,
-            notes=log.notes,
-            timestamp=log.timestamp,
-        )
-        for log, username, item_name, bin_name, action_name in rows
-    ]
 
 
 def _activity_query(
@@ -55,8 +24,16 @@ def _activity_query(
     to_date: date | None,
 ):
     q = (
-        db.query(InventoryLog, User.username, Item.name, Bin.name, Action.name)
-        .join(User, InventoryLog.user_id == User.id)
+        db.query(
+            InventoryLog,
+            User.username,
+            ApiKey.label,
+            Item.name,
+            Bin.name,
+            Action.name,
+        )
+        .outerjoin(User, InventoryLog.user_id == User.id)
+        .outerjoin(ApiKey, InventoryLog.api_key_id == ApiKey.id)
         .join(Item, InventoryLog.item_id == Item.id)
         .outerjoin(Bin, InventoryLog.bin_id == Bin.id)
         .outerjoin(Action, InventoryLog.action_id == Action.id)
@@ -76,16 +53,17 @@ def _activity_query(
 def user_activity_report(
     user_id: Annotated[UUID, Query()],
     db: Annotated[Session, Depends(get_db)],
-    current: Annotated[User, Depends(get_current_user)],
+    current: Annotated[AuthContext, Depends(get_auth_context)],
     from_date: Annotated[date | None, Query(alias="from")] = None,
     to_date: Annotated[date | None, Query(alias="to")] = None,
     limit: Annotated[int, Query(le=MAX_ROWS)] = MAX_ROWS,
 ):
-    if current.role != "admin" and user_id != current.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You may only view your own activity",
-        )
+    if current.role != "admin":
+        if current.user is None or user_id != current.user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You may only view your own activity",
+            )
 
     target = db.get(User, user_id)
     if target is None:
@@ -102,7 +80,12 @@ def user_activity_report(
 
     q = _activity_query(db, user_id, from_date, to_date)
     rows = q.limit(limit).all()
-    entries = _log_rows_to_views(rows)
+    entries = [
+        inventory_log_row_to_view(
+            log, username, api_key_label, item_name, bin_name, action_name
+        )
+        for log, username, api_key_label, item_name, bin_name, action_name in rows
+    ]
 
     counts: Counter[str] = Counter()
     for entry in entries:

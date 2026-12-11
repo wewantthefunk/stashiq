@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user, hash_password, require_admin
+from app.auth import AuthContext, hash_password, require_admin
 from app.database import get_db
 from app.email import send_invite_email
 from app.invites import invite_url, issue_invite
@@ -27,7 +27,7 @@ def _normalize_email(email: str) -> str:
 @router.get("", response_model=list[UserListEntry])
 def list_users(
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_admin)],
+    _: Annotated[AuthContext, Depends(require_admin)],
 ):
     rows = db.query(User).order_by(User.username).all()
     return [UserListEntry.from_user(u) for u in rows]
@@ -37,7 +37,7 @@ def list_users(
 def create_user(
     body: UserAdminCreate,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_admin)],
+    _: Annotated[AuthContext, Depends(require_admin)],
 ):
     email = _normalize_email(str(body.email))
     existing = db.query(User).filter(User.username == email).first()
@@ -73,7 +73,7 @@ def create_user(
 def resend_invite(
     user_id: UUID,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_admin)],
+    _: Annotated[AuthContext, Depends(require_admin)],
 ):
     user = db.get(User, user_id)
     if user is None:
@@ -103,14 +103,16 @@ def update_user(
     user_id: UUID,
     body: UserUpdate,
     db: Annotated[Session, Depends(get_db)],
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[AuthContext, Depends(require_admin)],
 ):
+    admin = actor.user
+    assert admin is not None
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
     if body.role is not None:
-        if user.id == actor.id and body.role != "admin":
+        if user.id == admin.id and body.role != "admin":
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="You cannot remove your own admin access",
@@ -145,13 +147,15 @@ def update_user(
 def delete_user(
     user_id: UUID,
     db: Annotated[Session, Depends(get_db)],
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[AuthContext, Depends(require_admin)],
 ):
+    admin = actor.user
+    assert admin is not None
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
-    if user.id == actor.id:
+    if user.id == admin.id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="You cannot delete your own account",

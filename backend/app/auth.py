@@ -1,4 +1,5 @@
 import os
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Annotated
 from uuid import UUID
@@ -9,8 +10,9 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
+from app.api_keys import API_KEY_PREFIX, hash_api_key
 from app.database import get_db
-from app.models import User
+from app.models import ApiKey, User
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
@@ -18,6 +20,21 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 JWT_SECRET = os.getenv("JWT_SECRET", "dev-change-me-in-production")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_MINUTES = 60 * 8
+
+
+@dataclass(frozen=True)
+class AuthContext:
+    role: str
+    user: User | None = None
+    api_key: ApiKey | None = None
+
+    @property
+    def actor_name(self) -> str:
+        if self.user is not None:
+            return self.user.username
+        if self.api_key is not None:
+            return f"API key · {self.api_key.label}"
+        return "unknown"
 
 
 def hash_password(password: str) -> str:
@@ -39,33 +56,68 @@ def create_access_token(*, user_id: UUID, username: str, role: str) -> str:
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 
-def get_current_user(
-    token: Annotated[str, Depends(oauth2_scheme)],
-    db: Annotated[Session, Depends(get_db)],
-) -> User:
-    credentials_exception = HTTPException(
+def _credentials_exception() -> HTTPException:
+    return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+def _load_user_from_jwt(token: str, db: Session) -> User | None:
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
         user_id = payload.get("sub")
         if user_id is None:
-            raise credentials_exception
+            return None
     except JWTError:
-        raise credentials_exception
+        return None
+    return db.get(User, UUID(user_id))
 
-    user = db.get(User, UUID(user_id))
+
+def _load_api_key(token: str, db: Session) -> ApiKey | None:
+    if not token.startswith(API_KEY_PREFIX):
+        return None
+    digest = hash_api_key(token)
+    row = db.query(ApiKey).filter(ApiKey.key_hash == digest).first()
+    if row is None or row.revoked_at is not None:
+        return None
+    row.last_used_at = datetime.utcnow()
+    db.commit()
+    return row
+
+
+def get_auth_context(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AuthContext:
+    if token.startswith(API_KEY_PREFIX):
+        api_key = _load_api_key(token, db)
+        if api_key is None:
+            raise _credentials_exception()
+        return AuthContext(role=api_key.role, api_key=api_key)
+
+    user = _load_user_from_jwt(token, db)
     if user is None:
-        raise credentials_exception
-    return user
+        raise _credentials_exception()
+    return AuthContext(role=user.role, user=user)
 
 
-def require_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
-    if user.role != "admin":
+def get_current_user(
+    ctx: Annotated[AuthContext, Depends(get_auth_context)],
+) -> User:
+    if ctx.user is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This endpoint requires a signed-in user account",
+        )
+    return ctx.user
+
+
+def require_admin(ctx: Annotated[AuthContext, Depends(get_auth_context)]) -> AuthContext:
+    if ctx.role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin role required",
         )
-    return user
+    return ctx

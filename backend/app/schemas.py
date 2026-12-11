@@ -230,6 +230,30 @@ class UserActivityReport(BaseModel):
     entries: list["InventoryLogView"]
 
 
+class ApiKeyCreate(BaseModel):
+    label: str = Field(min_length=1, max_length=255)
+    role: str = Field(pattern="^(admin|operator)$")
+
+
+class ApiKeyListEntry(BaseModel):
+    id: UUID
+    label: str
+    key_prefix: str
+    role: str
+    created_at: datetime
+    revoked_at: datetime | None
+    last_used_at: datetime | None
+    created_by_email: str
+
+    model_config = {"from_attributes": True}
+
+
+class ApiKeyCreatedResponse(ApiKeyListEntry):
+    token: str = Field(
+        description="Full API key; shown once at creation — store it securely.",
+    )
+
+
 class InventoryLogView(BaseModel):
     id: UUID
     bin_id: str
@@ -238,7 +262,8 @@ class InventoryLogView(BaseModel):
     action_name: str | None
     item_id: UUID
     item_name: str
-    user_id: UUID
+    user_id: UUID | None
+    api_key_id: UUID | None = None
     username: str
     change_amount: int
     previous_quantity: int

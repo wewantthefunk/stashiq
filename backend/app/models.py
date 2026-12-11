@@ -95,6 +95,28 @@ class BinContent(Base):
     item: Mapped["Item"] = relationship()
 
 
+class ApiKey(Base):
+    __tablename__ = "api_keys"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    label: Mapped[str] = mapped_column(String(255), nullable=False)
+    key_prefix: Mapped[str] = mapped_column(String(24), nullable=False)
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)  # admin | operator
+    created_by_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    created_by: Mapped["User"] = relationship()
+
+
 class InventoryLog(Base):
     __tablename__ = "inventory_logs"
 
@@ -105,7 +127,12 @@ class InventoryLog(Base):
     bin_id: Mapped[str] = mapped_column(String(32), nullable=False)
     action_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("items.id"), nullable=False)
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    api_key_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("api_keys.id"), nullable=True
+    )
     change_amount: Mapped[int] = mapped_column(Integer, nullable=False)
     previous_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     new_quantity: Mapped[int] = mapped_column(Integer, nullable=False)

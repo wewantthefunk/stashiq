@@ -127,6 +127,50 @@ def migrate_inventory_logs_drop_bin_fk() -> None:
         conn.commit()
 
 
+def migrate_api_keys_and_log_actor() -> None:
+    """API keys table; inventory_logs can attribute changes to a key."""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    tables = insp.get_table_names()
+
+    if "api_keys" not in tables:
+        import app.models  # noqa: F401 — register metadata
+
+        Base.metadata.tables["api_keys"].create(bind=engine)
+
+    if "inventory_logs" not in tables:
+        return
+
+    existing = {c["name"] for c in insp.get_columns("inventory_logs")}
+    with engine.begin() as conn:
+        if "api_key_id" not in existing:
+            if DATABASE_URL.startswith("sqlite"):
+                conn.execute(
+                    text("ALTER TABLE inventory_logs ADD COLUMN api_key_id CHAR(32)")
+                )
+            else:
+                conn.execute(
+                    text(
+                        "ALTER TABLE inventory_logs ADD COLUMN api_key_id UUID "
+                        "REFERENCES api_keys(id)"
+                    )
+                )
+        # user_id may already be NOT NULL on old DBs
+        if DATABASE_URL.startswith("sqlite"):
+            # SQLite cannot ALTER COLUMN easily; fresh create_all tests are fine.
+            pass
+        elif "user_id" in existing:
+            cols = insp.get_columns("inventory_logs")
+            user_col = next(c for c in cols if c["name"] == "user_id")
+            if not user_col.get("nullable", True):
+                conn.execute(
+                    text(
+                        "ALTER TABLE inventory_logs ALTER COLUMN user_id DROP NOT NULL"
+                    )
+                )
+
+
 def get_db():
     db = SessionLocal()
     try:

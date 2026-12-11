@@ -4,9 +4,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import AuthContext, get_auth_context
 from app.database import get_db
-from app.models import Action, Bin, BinContent, InventoryLog, Item, User
+from app.models import Action, Bin, BinContent, InventoryLog, Item
 from app.schemas import BinContentRead, InventoryAdjust
 
 router = APIRouter(prefix="/api/bins", tags=["inventory"])
@@ -17,7 +17,7 @@ def adjust_inventory(
     bin_id: str,
     body: InventoryAdjust,
     db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
+    ctx: Annotated[AuthContext, Depends(get_auth_context)],
 ):
     bin_row = db.get(Bin, bin_id)
     if bin_row is None:
@@ -64,7 +64,8 @@ def adjust_inventory(
         bin_id=bin_id,
         action_id=action.id,
         item_id=body.item_id,
-        user_id=user.id,
+        user_id=ctx.user.id if ctx.user else None,
+        api_key_id=ctx.api_key.id if ctx.api_key else None,
         change_amount=body.change_amount,
         previous_quantity=previous,
         new_quantity=new_qty,
