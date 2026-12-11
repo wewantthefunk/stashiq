@@ -232,7 +232,7 @@ class UserActivityReport(BaseModel):
 
 class ApiKeyCreate(BaseModel):
     label: str = Field(min_length=1, max_length=255)
-    role: str = Field(pattern="^(admin|operator)$")
+    role: str = Field(pattern="^(admin|operator|viewer)$")
 
 
 class ApiKeyListEntry(BaseModel):

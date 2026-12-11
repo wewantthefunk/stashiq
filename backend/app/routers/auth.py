@@ -81,8 +81,18 @@ def register_user(
     body: UserCreate,
     db: Annotated[Session, Depends(get_db)],
 ):
-    """Bootstrap: create first admin with email + password (prefer Admin → Users in production)."""
+    """Bootstrap only: create the very first admin on an empty install.
+
+    Once any user exists this route is closed; add people under Admin → Users.
+    (It is public, so leaving it open would let anyone create an admin.)
+    """
     from pydantic import EmailStr, TypeAdapter
+
+    if db.query(User.id).first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Registration is closed. Ask an admin to invite you.",
+        )
 
     try:
         email = _normalize_email(str(TypeAdapter(EmailStr).validate_python(body.username)))

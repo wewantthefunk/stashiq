@@ -74,7 +74,7 @@ docker compose up --build
 
 ### First user
 
-Register an admin or operator (handy for dev; tighten or remove in production):
+Register the first admin (only works while there are no users yet):
 
 ```bash
 curl -X POST http://localhost:8001/api/auth/register \
@@ -213,4 +213,37 @@ Use the same header as a login JWT:
 curl -s -H "Authorization: Bearer stiq_YOUR_KEY_HERE" http://localhost:8001/api/bins
 ```
 
-Give agents **operator** keys unless they must change catalog or locations. Revoke a key anytime; audit log entries show `API key · <label>` when a key adjusts inventory.
+Key roles:
+
+| Role | Can do |
+|------|--------|
+| **viewer** | Read only. Every add/edit/delete/adjust request is refused (403). Use for AI agents that only report. |
+| **operator** | Read, search, and adjust bin quantities. |
+| **admin** | Everything, including catalog, locations, users and keys. |
+
+Give agents a **viewer** key unless they truly need to change stock. Revoke a key anytime; audit log entries show `API key · <label>` when a key adjusts inventory.
+
+### Read-only MCP connector (Claude and other AI agents)
+
+`POST /mcp` is a read-only [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP, stateless JSON). It accepts **viewer keys only**; login tokens and admin/operator keys are refused. It is served through the frontend proxy, so the existing tunnel already exposes it at `https://<your-host>/mcp`.
+
+Tools: `list_locations`, `list_bins`, `get_bin`, `list_items`, `search_items`, `inventory_totals`, `list_actions`, `inventory_history` (filter by item, bin, action, date range; up to 2,000 rows), `outstanding_checkouts` (checked out but not yet checked back in).
+
+Authentication, either way:
+
+- Header: `Authorization: Bearer stiq_…` on `https://<your-host>/mcp`
+- Key in the URL, for clients that cannot send headers: `https://<your-host>/mcp/k/stiq_…` (treat this URL like a password; revoke the key if it leaks)
+
+Add it to Claude: **Settings → Connectors → Add custom connector**, paste the URL. If your account offers **Request headers**, use `https://<your-host>/mcp` with `Authorization: Bearer` and the key; otherwise use the `/mcp/k/…` URL.
+
+Quick check:
+
+```bash
+curl -s https://<your-host>/mcp -H "Authorization: Bearer stiq_YOUR_VIEWER_KEY" \
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+### Registration
+
+`POST /api/auth/register` only works on an empty install (to create the first admin). Once any user exists it returns 403; add people under **Admin → Users**.
