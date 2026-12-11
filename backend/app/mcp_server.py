@@ -389,6 +389,11 @@ def _guess_action_ids(db: Session) -> tuple[list[str], list[str]]:
 
 
 def tool_outstanding_checkouts(db: Session, args: dict) -> dict:
+    """Check-outs not yet matched by check-ins, per item across all bins.
+
+    Equipment does not have to come back to the bin it left from, so
+    check-outs and check-ins are compared per item, not per bin.
+    """
     checkout_ids = _str_list(args, "checkout_action_ids")
     checkin_ids = _str_list(args, "checkin_action_ids")
     guessed = False
@@ -409,46 +414,63 @@ def tool_outstanding_checkouts(db: Session, args: dict) -> dict:
     since = _parse_date(args.get("since"), "since") or (date.today() - timedelta(days=90))
     q = (
         db.query(
-            InventoryLog.bin_id,
             InventoryLog.item_id,
+            InventoryLog.bin_id,
             InventoryLog.action_id,
             func.sum(InventoryLog.change_amount),
             func.max(InventoryLog.timestamp),
         )
         .filter(InventoryLog.action_id.in_(checkout_ids + checkin_ids))
         .filter(InventoryLog.timestamp >= datetime.combine(since, time.min))
-        .group_by(InventoryLog.bin_id, InventoryLog.item_id, InventoryLog.action_id)
+        .group_by(InventoryLog.item_id, InventoryLog.bin_id, InventoryLog.action_id)
     )
-    agg: dict[tuple[str, UUID], dict] = {}
-    for bin_id, item_id, action_id, total, last_ts in q.all():
-        e = agg.setdefault((bin_id, item_id), {"out": 0, "in": 0, "last_checkout": None})
+    agg: dict[UUID, dict] = {}
+    for item_id, bin_id, action_id, total, last_ts in q.all():
+        e = agg.setdefault(
+            item_id,
+            {"out": 0, "in": 0, "last_checkout": None, "out_bins": defaultdict(int), "in_bins": defaultdict(int)},
+        )
+        amount = abs(int(total or 0))
         if action_id in checkout_ids:
-            e["out"] += abs(int(total or 0))
+            e["out"] += amount
+            e["out_bins"][bin_id] += amount
             if last_ts and (e["last_checkout"] is None or last_ts > e["last_checkout"]):
                 e["last_checkout"] = last_ts
         else:
-            e["in"] += abs(int(total or 0))
+            e["in"] += amount
+            e["in_bins"][bin_id] += amount
 
-    items = {i.id: i for i in db.query(Item).filter(Item.id.in_({k[1] for k in agg})).all()} if agg else {}
-    bins = {b.id: b for b in db.query(Bin).filter(Bin.id.in_({k[0] for k in agg})).all()} if agg else {}
+    items = {i.id: i for i in db.query(Item).filter(Item.id.in_(agg.keys())).all()} if agg else {}
+    bin_ids = {b for e in agg.values() for b in (*e["out_bins"], *e["in_bins"])}
+    bins = {b.id: b for b in db.query(Bin).filter(Bin.id.in_(bin_ids)).all()} if bin_ids else {}
+
+    def _bins(counts: dict[str, int]) -> list[dict]:
+        return [
+            {
+                "bin_id": bid,
+                "bin_name": bins[bid].name if bid in bins else f"{bid} (removed)",
+                "quantity": qty,
+            }
+            for bid, qty in sorted(counts.items())
+        ]
 
     outstanding = []
-    for (bin_id, item_id), e in agg.items():
+    for item_id, e in agg.items():
         net = e["out"] - e["in"]
         if net <= 0:
             continue
         item = items.get(item_id)
-        b = bins.get(bin_id)
         outstanding.append(
             {
                 "item_id": str(item_id),
                 "item_name": item.name if item else str(item_id),
-                "bin_id": bin_id,
-                "bin_name": b.name if b else f"{bin_id} (removed)",
+                "category": item.category if item else None,
                 "checked_out": e["out"],
                 "checked_in": e["in"],
                 "still_out": net,
                 "last_checkout": _iso(e["last_checkout"]),
+                "checked_out_from": _bins(e["out_bins"]),
+                "returned_to": _bins(e["in_bins"]),
             }
         )
     outstanding.sort(key=lambda r: r["last_checkout"] or "")
@@ -460,8 +482,9 @@ def tool_outstanding_checkouts(db: Session, args: dict) -> dict:
         "outstanding": outstanding,
         "count": len(outstanding),
         "note": (
-            "Totals compare check-outs with check-ins per bin and item since the "
-            "'since' date; items checked out before that date are not counted."
+            "Check-outs and check-ins are compared per item across all bins "
+            "(gear may be returned to any bin) since the 'since' date; items "
+            "checked out before that date are not counted."
         ),
     }
 
@@ -548,7 +571,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "outstanding_checkouts": {
         "fn": tool_outstanding_checkouts,
-        "description": "Equipment checked out and not yet checked back in, per bin and item, since a date (default 90 days ago). Action ids are guessed from names unless given.",
+        "description": "Equipment checked out and not yet checked back in, per item across all bins (gear may be returned to any bin), since a date (default 90 days ago). Action ids are guessed from names unless given.",
         "schema": {
             "type": "object",
             "properties": {
