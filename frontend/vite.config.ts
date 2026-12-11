@@ -11,6 +11,8 @@ const hmrHost = process.env.VITE_HMR_HOST;
 const proxy = {
   "/api": { target: proxyTarget, changeOrigin: true },
   "/health": { target: proxyTarget, changeOrigin: true },
+  // Read-only MCP connector for AI agents (viewer API keys only)
+  "/mcp": { target: proxyTarget, changeOrigin: true },
 };
 
 export default defineConfig({

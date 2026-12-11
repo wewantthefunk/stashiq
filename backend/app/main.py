@@ -12,6 +12,7 @@ from app.database import (
     migrate_inventory_logs_drop_bin_fk,
     migrate_users_table,
 )
+from app import mcp_server
 from app.routers import (
     actions,
     api_keys,
@@ -73,6 +74,7 @@ app.include_router(reports.router)
 app.include_router(config.router)
 app.include_router(search.router)
 app.include_router(users.router)
+app.include_router(mcp_server.router)
 
 
 @app.on_event("startup")
