@@ -175,18 +175,24 @@ def test_outstanding_checkouts(client, world):
     out = _call(client, world["token"], "outstanding_checkouts")
     assert out["action_ids_were_guessed"] is True
     assert out["checkout_action_ids"] == ["CHECKOUT"]
-    assert out["outstanding"] == [
-        {
-            "item_id": world["ball"]["id"],
-            "item_name": "Soccer ball",
-            "bin_id": "B1",
-            "bin_name": "Cones",
-            "checked_out": 4,
-            "checked_in": 1,
-            "still_out": 3,
-            "last_checkout": out["outstanding"][0]["last_checkout"],
-        }
-    ]
+    assert out["count"] == 1
+    row = out["outstanding"][0]
+    assert row["item_name"] == "Soccer ball"
+    assert (row["checked_out"], row["checked_in"], row["still_out"]) == (4, 1, 3)
+    assert row["checked_out_from"] == [{"bin_id": "B1", "bin_name": "Cones", "quantity": 4}]
+
+
+def test_returns_to_a_different_bin_still_count(client, world):
+    admin, ball = world["admin"], world["ball"]
+    # Return the 3 missing balls to the storage-unit bin, not the bin they left.
+    r = client.post(
+        "/api/bins/B2/adjust",
+        json={"item_id": ball["id"], "change_amount": 3, "action_id": "CHECKIN"},
+        headers=admin,
+    )
+    assert r.status_code == 200
+    out = _call(client, world["token"], "outstanding_checkouts")
+    assert out["count"] == 0
 
 
 def test_bad_arguments_are_tool_errors(client, world):
