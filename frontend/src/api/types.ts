@@ -54,16 +54,18 @@ export type UserUpdatePayload = {
   password?: string;
 };
 
+export type ApiKeyRole = "admin" | "operator" | "viewer";
+
 export type ApiKeyCreatePayload = {
   label: string;
-  role: "admin" | "operator";
+  role: ApiKeyRole;
 };
 
 export type ApiKeyListEntry = {
   id: string;
   label: string;
   key_prefix: string;
-  role: "admin" | "operator";
+  role: ApiKeyRole;
   created_at: string;
   revoked_at: string | null;
   last_used_at: string | null;

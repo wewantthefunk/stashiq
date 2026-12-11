@@ -104,7 +104,7 @@ class ApiKey(Base):
     label: Mapped[str] = mapped_column(String(255), nullable=False)
     key_prefix: Mapped[str] = mapped_column(String(24), nullable=False)
     key_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
-    role: Mapped[str] = mapped_column(String(16), nullable=False)  # admin | operator
+    role: Mapped[str] = mapped_column(String(16), nullable=False)  # admin | operator | viewer
     created_by_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id"), nullable=False
     )

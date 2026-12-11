@@ -6,7 +6,11 @@ import {
   listApiKeys,
   revokeApiKey,
 } from "../../api/client";
-import type { ApiKeyCreatedResponse, ApiKeyListEntry } from "../../api/types";
+import type {
+  ApiKeyCreatedResponse,
+  ApiKeyListEntry,
+  ApiKeyRole,
+} from "../../api/types";
 import { useAuth } from "../../context/AuthContext";
 
 export function AdminApiKeysPanel() {
@@ -16,7 +20,7 @@ export function AdminApiKeysPanel() {
   const [loading, setLoading] = useState(true);
 
   const [label, setLabel] = useState("");
-  const [role, setRole] = useState<"admin" | "operator">("operator");
+  const [role, setRole] = useState<ApiKeyRole>("viewer");
   const [creating, setCreating] = useState(false);
   const [freshKey, setFreshKey] = useState<ApiKeyCreatedResponse | null>(null);
 
@@ -44,7 +48,7 @@ export function AdminApiKeysPanel() {
         token,
       );
       setLabel("");
-      setRole("operator");
+      setRole("viewer");
       setFreshKey(created);
       await refresh();
     } catch (err) {
@@ -139,9 +143,10 @@ export function AdminApiKeysPanel() {
             className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white outline-none focus:border-amber-500"
             value={role}
             onChange={(e) =>
-              setRole(e.target.value as "admin" | "operator")
+              setRole(e.target.value as ApiKeyRole)
             }
           >
+            <option value="viewer">Viewer (read-only, for agents)</option>
             <option value="operator">Operator (search, bins, adjust)</option>
             <option value="admin">Admin (full API)</option>
           </select>
