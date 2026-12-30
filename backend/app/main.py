@@ -23,6 +23,7 @@ from app.routers import (
     config,
     inventory,
     items,
+    kits,
     locations,
     logs,
     reports,
@@ -78,6 +79,7 @@ app.include_router(search.router)
 app.include_router(users.router)
 app.include_router(coaches.router)
 app.include_router(stock.router)
+app.include_router(kits.router)
 app.include_router(mcp_server.router)
 
 

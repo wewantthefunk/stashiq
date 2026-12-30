@@ -311,8 +311,41 @@ class IssueLine(TransferLine):
     from_bin_id: str | None = None
 
 
+class KitWrite(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    items: list[TransferLine] = Field(min_length=1, max_length=200)
+
+    @field_validator("items")
+    @classmethod
+    def no_duplicates(cls, value: list[TransferLine]) -> list[TransferLine]:
+        if len({line.item_id for line in value}) != len(value):
+            raise ValueError("Each item may appear only once")
+        return value
+
+    @field_validator("name")
+    @classmethod
+    def name_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Name is required")
+        return value.strip()
+
+
+class KitLineRead(BaseModel):
+    item: ItemRead
+    quantity: int
+
+    model_config = {"from_attributes": True}
+
+
+class KitRead(BaseModel):
+    id: UUID
+    name: str
+    items: list[KitLineRead]
+
+
 class CoachIssue(BaseModel):
     items: list[IssueLine] = Field(min_length=1, max_length=500)
+    kit_id: UUID | None = None
     notes: str | None = Field(default=None, max_length=200)
 
     @field_validator("items")

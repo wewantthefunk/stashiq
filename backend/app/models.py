@@ -97,6 +97,31 @@ class StockPolicy(Base):
     order_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
+class Kit(Base):
+    """A named group of items issued together, e.g. a standard coach kit."""
+
+    __tablename__ = "kits"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+
+    lines: Mapped[list["KitItem"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class KitItem(Base):
+    __tablename__ = "kit_items"
+
+    kit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("kits.id"), primary_key=True)
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("items.id"), primary_key=True)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    item: Mapped["Item"] = relationship(lazy="joined")
+
+
 class BinContent(Base):
     __tablename__ = "bin_contents"
     __table_args__ = (UniqueConstraint("bin_id", "item_id", name="uq_bin_item"),)

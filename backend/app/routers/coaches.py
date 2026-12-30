@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import AuthContext, get_auth_context
 from app.database import get_db
-from app.models import Action, Bin, InventoryLog, Item
+from app.models import Action, Bin, InventoryLog, Item, Kit
 from app.routers.bins import _bin_summary
 from app.schemas import BinSummary, CoachCreate, CoachIssue, CoachRemove, CoachReturn, TransferLine
 from app.stock import (
@@ -89,18 +89,24 @@ def issue_to_coach(
         for bin_id in {line.from_bin_id for line in body.items if line.from_bin_id}
     }
     lines = _lines(db, body.items)
+    notes = body.notes
+    if body.kit_id:
+        kit = db.get(Kit, body.kit_id)
+        if kit is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Kit not found")
+        notes = _note(kit.name, notes)
     coach_act = coach_action(db)
     out_act = checkout_action(db) if sources else None
     for line in lines:
         source = sources.get(line.from_bin_id)
         if source:
             move_stock(db, ctx, source, line.item_id, -line.quantity, out_act,
-                       _note(f"Issued to {coach.name}", body.notes))
+                       _note(f"Issued to {coach.name}", notes))
             note = f"Issued from {source.name} ({source.id})"
         else:
             note = "Previously issued (recorded without taking from storage)"
         move_stock(db, ctx, coach, line.item_id, line.quantity, coach_act,
-                   _note(note, body.notes))
+                   _note(note, notes))
     db.commit()
 
 

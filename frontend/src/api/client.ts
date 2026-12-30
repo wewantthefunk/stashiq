@@ -1,4 +1,6 @@
 import type {
+  IssueLine,
+  Kit,
   StockLevel,
   TransferLine,
   BinCreate,
@@ -358,7 +360,7 @@ export function createCoach(payload: { name: string; notes: string | null }, tok
 
 export function issueToCoach(
   coachId: string,
-  payload: { items: (TransferLine & { from_bin_id: string | null })[]; notes: string | null },
+  payload: { items: IssueLine[]; notes: string | null; kit_id?: string },
   token: string,
 ) {
   return send<void>("POST", `/api/coaches/${encodeURIComponent(coachId)}/issue`, token, payload);
@@ -417,4 +419,20 @@ export function receiveOrder(
   token: string,
 ) {
   return send<StockLevel>("POST", stockPath(itemId, "order/receive"), token, payload);
+}
+
+type KitPayload = { name: string; items: TransferLine[] };
+
+export function listKits(token: string) {
+  return request<Kit[]>("/api/kits", {}, token);
+}
+
+export function saveKit(kitId: string | null, payload: KitPayload, token: string) {
+  return kitId
+    ? send<Kit>("PUT", `/api/kits/${encodeURIComponent(kitId)}`, token, payload)
+    : send<Kit>("POST", "/api/kits", token, payload);
+}
+
+export function deleteKit(kitId: string, token: string) {
+  return send<void>("DELETE", `/api/kits/${encodeURIComponent(kitId)}`, token);
 }

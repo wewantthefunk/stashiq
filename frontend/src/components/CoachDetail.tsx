@@ -13,11 +13,12 @@ import {
 } from "../api/client";
 import type { BinDetail, BinSummary, InventoryAction, InventoryLog, Item, StockLevel } from "../api/types";
 import { useAuth } from "../context/AuthContext";
-import { errorText, formatUtcDate, inputClass, parseQty, writeOffActions } from "../lib/stock";
+import { errorText, formatUtcDate, inputClass, writeOffActions } from "../lib/stock";
+import { IssueKitPanel } from "./IssueKitPanel";
 import { ItemPicker } from "./ItemPicker";
-import { Button, Field, Notice } from "./ui";
+import { Button, Field, Notice, Stepper } from "./ui";
 
-type Mode = "view" | "issue" | "return" | "writeoff" | "edit";
+type Mode = "view" | "kit" | "issue" | "return" | "writeoff" | "edit";
 
 export function CoachDetail({
   coach,
@@ -117,6 +118,7 @@ export function CoachDetail({
       {message && <Notice tone="success">{message}</Notice>}
       {error && <Notice>{error}</Notice>}
 
+      {mode === "kit" && <IssueKitPanel {...panel} />}
       {mode === "issue" && <IssuePanel {...panel} />}
       {(mode === "return" || mode === "writeoff") && (
         <TakeBackPanel {...panel} held={held} writeOff={mode === "writeoff"} actions={actions} />
@@ -139,7 +141,8 @@ export function CoachDetail({
       {mode === "view" && (
         <>
           <div className="grid grid-cols-2 gap-2">
-            <Button className="py-3" onClick={() => open("issue")}>Issue equipment</Button>
+            <Button className="col-span-2 py-3" onClick={() => open("kit")}>Issue a kit</Button>
+            <Button tone="secondary" className="py-3" onClick={() => open("issue")}>Issue equipment</Button>
             <Button tone="secondary" className="py-3" disabled={held.length === 0} onClick={() => open("return")}>
               Return equipment
             </Button>
@@ -237,33 +240,6 @@ function useSubmit(onDone: PanelProps["onDone"]) {
 }
 
 const units = (n: number) => `${n} ${n === 1 ? "unit" : "units"}`;
-
-function Stepper({ label, value, max, min = 0, onChange }: {
-  label: string; value: number; max?: number; min?: number; onChange: (n: number) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const set = (n: number) => onChange(Math.max(min, Math.min(max ?? 100000, n)));
-  const btn = "h-10 w-10 shrink-0 rounded-lg border border-slate-600 text-lg font-bold text-white disabled:opacity-40";
-  return (
-    <div className="flex shrink-0 items-center gap-1">
-      <button type="button" aria-label={`Fewer ${label}`} disabled={value <= min} onClick={() => set(value - 1)} className={btn}>−</button>
-      <input
-        aria-label={`Quantity of ${label}`}
-        inputMode="numeric"
-        value={draft ?? value}
-        onFocus={(e) => e.target.select()}
-        onBlur={() => setDraft(null)}
-        onChange={(e) => {
-          const n = parseQty(e.target.value.replace(/\D/g, ""));
-          setDraft(n === null ? "" : null);
-          if (n !== null) set(n);
-        }}
-        className="h-10 w-14 rounded-lg border border-slate-700 bg-slate-950 text-center text-base tabular-nums text-white"
-      />
-      <button type="button" aria-label={`More ${label}`} disabled={max !== undefined && value >= max} onClick={() => set(value + 1)} className={btn}>+</button>
-    </div>
-  );
-}
 
 type DraftLine = { item: Item; binId: string | null; quantity: number };
 

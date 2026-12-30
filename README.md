@@ -197,11 +197,12 @@ stashiq/
 | Logs | `GET /api/logs?bin_id=&user_id=` |
 | Reports | `GET /api/reports/user-activity?user_id=&from=&to=` |
 | Coaches | `POST /api/coaches`, `POST /api/coaches/{id}/issue`, `/return`, `/remove` |
+| Kits | `GET/POST /api/kits`, `PUT/DELETE /api/kits/{id}` |
 | Stock | `GET /api/stock`, `PUT/DELETE /api/stock/{item_id}/thresholds`, `POST/DELETE /api/stock/{item_id}/order`, `POST /api/stock/{item_id}/order/receive` |
 
 ### Coach bins and stock levels
 
-A coach bin is a bin with `is_coach` set. Issuing and returning move stock between a storage bin and a coach in one transaction. The storage side is logged with the existing check-out/check-in action (created if missing); the coach side is logged as `COACH_GEAR`. Issuing without `from_bin_id` records gear that was checked out earlier.
+A coach bin is a bin with `is_coach` set. Issuing and returning move stock between a storage bin and a coach in one transaction. The storage side is logged with the existing check-out/check-in action (created if missing); the coach side is logged as `COACH_GEAR`. Issuing without `from_bin_id` records gear that was checked out earlier. Kits are saved groups of items and quantities; issuing one sends its lines to the issue endpoint with `kit_id`.
 
 Available stock is the total across storage bins only. An item with a minimum is **out** at 0, **low** at or below the minimum, and **on order** while an order is open. Admins and operators can both manage coaches, thresholds and orders.
 

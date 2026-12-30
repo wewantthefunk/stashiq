@@ -224,3 +224,11 @@ export type StockLevel = {
     note: string | null;
   } | null;
 };
+
+export type Kit = {
+  id: string;
+  name: string;
+  items: { item: Item; quantity: number }[];
+};
+
+export type IssueLine = TransferLine & { from_bin_id: string | null };

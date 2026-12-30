@@ -68,6 +68,10 @@ export function CoachesPage() {
         )}
       </div>
 
+      <Link to="/kits" className="inline-block text-sm text-amber-400 underline">
+        Manage kits
+      </Link>
+
       {error && <Notice>{error}</Notice>}
 
       {adding && (

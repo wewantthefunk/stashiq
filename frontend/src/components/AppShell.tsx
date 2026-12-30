@@ -51,7 +51,8 @@ export function AppShell() {
           const active =
             item.to === "/"
               ? location.pathname === "/"
-              : location.pathname.startsWith(item.to);
+              : location.pathname.startsWith(item.to) ||
+                (item.to === "/coaches" && location.pathname === "/kits");
           return (
             <Link
               key={item.to}
