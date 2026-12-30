@@ -8,4 +8,4 @@ venv/
 postgres_data/
 frontend/node_modules/
 frontend/dist/
-./claude
+.claude/
