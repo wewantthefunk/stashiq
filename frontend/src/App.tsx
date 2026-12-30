@@ -5,6 +5,8 @@ import { AppShell } from "./components/AppShell";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { BinDetailPage } from "./pages/BinDetailPage";
+import { CoachesPage } from "./pages/CoachesPage";
+import { StockPage } from "./pages/StockPage";
 import { HomePage } from "./pages/HomePage";
 import { AccountPage } from "./pages/AccountPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
@@ -50,6 +52,8 @@ export default function App() {
             />
             <Route element={<AppShell />}>
               <Route path="/" element={<HomePage />} />
+              <Route path="/stock" element={<StockPage />} />
+              <Route path="/coaches" element={<CoachesPage />} />
               <Route path="/scan" element={<ScanPage />} />
               <Route path="/report" element={<ReportPage />} />
               <Route path="/account" element={<AccountPage />} />

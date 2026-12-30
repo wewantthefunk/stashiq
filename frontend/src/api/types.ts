@@ -130,6 +130,7 @@ export type ItemBinSearchHit = {
   location_name: string | null;
   item: Item;
   quantity: number;
+  is_coach: boolean;
 };
 
 export type BinSummary = {
@@ -140,6 +141,7 @@ export type BinSummary = {
   location: Location | null;
   updated_at: string;
   is_empty: boolean;
+  is_coach: boolean;
 };
 
 export type Item = {
@@ -196,4 +198,29 @@ export type InventoryAdjust = {
   change_amount: number;
   action_id: string;
   notes?: string | null;
+};
+
+export type TransferLine = { item_id: string; quantity: number };
+
+export type StockStatus = "out" | "low" | "on_order" | "stocked";
+
+export type StockHolding = { bin_id: string; bin_name: string; quantity: number };
+
+export type StockLevel = {
+  item: Item;
+  available: number;
+  with_coaches: number;
+  bins: StockHolding[];
+  coaches: StockHolding[];
+  min_quantity: number | null;
+  target_quantity: number | null;
+  status: StockStatus | null;
+  needs_order: boolean;
+  suggested_order_quantity: number | null;
+  order: {
+    quantity: number;
+    ordered_at: string;
+    ordered_by: string;
+    note: string | null;
+  } | null;
 };

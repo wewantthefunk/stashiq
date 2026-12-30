@@ -31,7 +31,7 @@ export function PrintLocationsBinsPage() {
         ]);
         if (!cancelled) {
           setBins(
-            binRows.sort((a, b) =>
+            binRows.filter((b) => !b.is_coach).sort((a, b) =>
               a.id.localeCompare(b.id, undefined, { numeric: true }),
             ),
           );

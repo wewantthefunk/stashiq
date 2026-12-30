@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, false
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -55,6 +55,10 @@ class Bin(Base):
     location_id: Mapped[str | None] = mapped_column(
         ForeignKey("locations.id", ondelete="SET NULL"), nullable=True
     )
+    # Coach bins hold gear issued to one coach; it is not available stock.
+    is_coach: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
     )
@@ -75,6 +79,22 @@ class Item(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     category: Mapped[str] = mapped_column(String(128), nullable=False)
     sku: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class StockPolicy(Base):
+    """Reorder thresholds and the open order for one monitored item."""
+
+    __tablename__ = "stock_policies"
+
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("items.id"), primary_key=True
+    )
+    min_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    target_quantity: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    on_order_quantity: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    ordered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    ordered_by: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    order_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
 class BinContent(Base):

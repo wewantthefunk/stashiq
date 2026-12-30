@@ -10,6 +10,8 @@ import {
 } from "../api/client";
 import type { BinDetail, InventoryAction, Item } from "../api/types";
 import { BinEmptyBadge } from "../components/BinEmptyBadge";
+import { CoachDetail } from "../components/CoachDetail";
+import { userActions } from "../lib/stock";
 import { ItemPicker } from "../components/ItemPicker";
 import { useAuth } from "../context/AuthContext";
 
@@ -120,7 +122,12 @@ export function BinDetailPage() {
 
   if (!bin) return null;
 
-  const noActions = actions.length === 0;
+  if (bin.is_coach) {
+    return <CoachDetail key={bin.id} coach={bin} actions={actions} onChanged={reload} />;
+  }
+
+  const choices = userActions(actions);
+  const noActions = choices.length === 0;
 
   return (
     <div className="space-y-6">
@@ -132,7 +139,7 @@ export function BinDetailPage() {
       )}
 
       <ActionPicker
-        actions={actions}
+        actions={choices}
         value={selectedActionId}
         onChange={setSelectedActionId}
         noActions={noActions}

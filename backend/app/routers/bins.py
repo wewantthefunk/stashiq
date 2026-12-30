@@ -35,6 +35,7 @@ def _bin_summary(bin_row: Bin, *, is_empty: bool) -> dict:
         "location": LocationRead.model_validate(loc) if loc else None,
         "updated_at": bin_row.updated_at,
         "is_empty": is_empty,
+        "is_coach": bin_row.is_coach,
     }
 
 
@@ -184,6 +185,8 @@ def get_bin(
         "location": LocationRead.model_validate(loc) if loc else None,
         "updated_at": bin_row.updated_at,
         "is_empty": is_empty,
+        "is_coach": bin_row.is_coach,
+        "is_coach": bin_row.is_coach,
         "contents": contents,
     }
 

@@ -89,6 +89,7 @@ def test_handshake_and_tool_list(client, world):
     assert names == {
         "list_locations", "list_bins", "get_bin", "list_items", "search_items",
         "inventory_totals", "list_actions", "inventory_history", "outstanding_checkouts",
+        "stock_status", "list_coaches",
     }
     assert all(t["annotations"]["readOnlyHint"] for t in tools)
     # No tool name suggests a write.
@@ -103,7 +104,7 @@ def test_unknown_protocol_version_falls_back(client, world):
 def test_key_in_path_works(client, world):
     r = _rpc(client, world["token"], "tools/list", via_path=True)
     assert r.status_code == 200
-    assert len(r.json()["result"]["tools"]) == 9
+    assert len(r.json()["result"]["tools"]) == 11
 
 
 def test_auth_rules(client, world, auth_headers):
@@ -215,6 +216,7 @@ def test_tools_never_change_data(client, db_session, world):
         ("list_locations", {}), ("list_bins", {}), ("get_bin", {"bin_id": "B1"}),
         ("list_items", {}), ("search_items", {"query": "ball"}), ("inventory_totals", {"include_zero": True}),
         ("list_actions", {}), ("inventory_history", {}), ("outstanding_checkouts", {}),
+        ("stock_status", {}), ("list_coaches", {}),
     ):
         _call(client, t, name, args)
     db_session.expire_all()

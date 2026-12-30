@@ -196,6 +196,14 @@ stashiq/
 | Inventory | `POST /api/bins/{id}/adjust` (requires `action_id`) |
 | Logs | `GET /api/logs?bin_id=&user_id=` |
 | Reports | `GET /api/reports/user-activity?user_id=&from=&to=` |
+| Coaches | `POST /api/coaches`, `POST /api/coaches/{id}/issue`, `/return`, `/remove` |
+| Stock | `GET /api/stock`, `PUT/DELETE /api/stock/{item_id}/thresholds`, `POST/DELETE /api/stock/{item_id}/order`, `POST /api/stock/{item_id}/order/receive` |
+
+### Coach bins and stock levels
+
+A coach bin is a bin with `is_coach` set. Issuing and returning move stock between a storage bin and a coach in one transaction. The storage side is logged with the existing check-out/check-in action (created if missing); the coach side is logged as `COACH_GEAR`. Issuing without `from_bin_id` records gear that was checked out earlier.
+
+Available stock is the total across storage bins only. An item with a minimum is **out** at 0, **low** at or below the minimum, and **on order** while an order is open. Admins and operators can both manage coaches, thresholds and orders.
 
 New users are invited by **email** (no password on create). They open `/welcome?token=…` from the invite link, set a password, and sign in. Configure `SMTP_*` in `.env` to send invites automatically; otherwise the admin UI shows a copyable link.
 
@@ -227,7 +235,7 @@ Give agents a **viewer** key unless they truly need to change stock. Revoke a ke
 
 `POST /mcp` is a read-only [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP, stateless JSON). It accepts **viewer keys only**; login tokens and admin/operator keys are refused. It is served through the frontend proxy, so the existing tunnel already exposes it at `https://<your-host>/mcp`.
 
-Tools: `list_locations`, `list_bins`, `get_bin`, `list_items`, `search_items`, `inventory_totals`, `list_actions`, `inventory_history` (filter by item, bin, action, date range; up to 2,000 rows), `outstanding_checkouts` (checked out but not yet checked back in).
+Tools: `list_locations`, `list_bins`, `get_bin`, `list_items`, `search_items`, `inventory_totals`, `list_actions`, `inventory_history` (filter by item, bin, action, date range; up to 2,000 rows), `outstanding_checkouts` (checked out but not yet checked back in), `stock_status` (available stock against minimums; `needs_order_only` lists what to reorder), `list_coaches` (equipment held by each coach). `inventory_totals` excludes coach bins from `total_quantity`.
 
 Authentication, either way:
 

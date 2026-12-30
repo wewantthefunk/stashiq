@@ -40,7 +40,7 @@ export function PrintAllLabelsPage() {
         ]);
         const base = site.public_url.replace(/\/$/, "");
         const rows: LabelRow[] = await Promise.all(
-          bins.map(async (bin: BinSummary) => {
+          bins.filter((b) => !b.is_coach).map(async (bin: BinSummary) => {
             const qrUrl = await fetchBinQrObjectUrl(bin.id, token!);
             objectUrlsRef.current.push(qrUrl);
             return {

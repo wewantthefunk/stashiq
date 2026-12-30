@@ -64,6 +64,15 @@ def migrate_bins_table() -> None:
     if "bins" not in insp.get_table_names():
         return
     existing = {c["name"] for c in insp.get_columns("bins")}
+    if "is_coach" not in existing:
+        default = "0" if DATABASE_URL.startswith("sqlite") else "FALSE"
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE bins ADD COLUMN is_coach BOOLEAN NOT NULL "
+                    f"DEFAULT {default}"
+                )
+            )
     if "location_id" in existing:
         return
 

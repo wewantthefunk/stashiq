@@ -15,6 +15,8 @@ from app.database import (
 from app import mcp_server
 from app.routers import (
     actions,
+    coaches,
+    stock,
     api_keys,
     auth,
     bins,
@@ -74,6 +76,8 @@ app.include_router(reports.router)
 app.include_router(config.router)
 app.include_router(search.router)
 app.include_router(users.router)
+app.include_router(coaches.router)
+app.include_router(stock.router)
 app.include_router(mcp_server.router)
 
 

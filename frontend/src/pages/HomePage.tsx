@@ -5,6 +5,7 @@ import {
   ApiError,
   listBins,
   listLocations,
+  listStock,
   searchItemsInBins,
 } from "../api/client";
 import type { BinSummary, ItemBinSearchHit, Location } from "../api/types";
@@ -25,6 +26,7 @@ export function HomePage() {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [toOrder, setToOrder] = useState(0);
   const [hits, setHits] = useState<ItemBinSearchHit[] | null>(null);
 
   const binsListParam =
@@ -33,7 +35,7 @@ export function HomePage() {
   const reloadBins = useCallback(async () => {
     if (!token) return;
     const data = await listBins(token, binsListParam);
-    setBins(data);
+    setBins(data.filter((b) => !b.is_coach));
   }, [token, binsListParam]);
 
   const reloadLocations = useCallback(async () => {
@@ -56,6 +58,19 @@ export function HomePage() {
       cancelled = true;
     };
   }, [token, reloadBins, reloadLocations]);
+
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    listStock(token)
+      .then((rows) => {
+        if (!cancelled) setToOrder(rows.filter((r) => r.needs_order).length);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   async function runSearch(term: string) {
     if (!token) return;
@@ -97,6 +112,17 @@ export function HomePage() {
 
   return (
     <div className="space-y-6">
+      {toOrder > 0 && (
+        <Link
+          to="/stock"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-200 hover:border-red-400"
+        >
+          <span>
+            {toOrder} {toOrder === 1 ? "item needs" : "items need"} ordering
+          </span>
+          <span aria-hidden>→</span>
+        </Link>
+      )}
       <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
         <h2 className="text-sm font-semibold text-white">Find equipment</h2>
         <p className="mt-1 text-xs text-slate-500">
@@ -294,6 +320,9 @@ function SearchResults({
                     <span className="font-mono text-xs text-slate-500">
                       {hit.bin_id}
                     </span>
+                    {hit.is_coach && (
+                      <span className="ml-1 text-xs text-sky-300">· with coach</span>
+                    )}
                     {hit.location_name && (
                       <span className="ml-1 text-xs text-emerald-400/80">
                         · {hit.location_name}

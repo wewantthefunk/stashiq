@@ -32,7 +32,7 @@ export function AdminBinsPanel() {
       listBins(token),
       listLocations(token),
     ]);
-    setBins(binRows);
+    setBins(binRows.filter((b) => !b.is_coach));
     setLocations(locRows);
   }
 

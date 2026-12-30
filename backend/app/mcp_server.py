@@ -34,12 +34,13 @@ from app.auth import VIEWER_ROLE, _load_api_key
 from app.database import get_db
 from app.item_search import find_matching_items, search_hit_sort_key, search_tokens
 from app.log_views import inventory_log_row_to_view
-from app.models import Action, ApiKey, Bin, BinContent, InventoryLog, Item, Location, User
+from app.models import Action, ApiKey, Bin, BinContent, InventoryLog, Item, Location, StockPolicy, User
+from app.stock import COACH_ACTION_ID, STATUSES, guess_action_ids, stock_levels
 
 router = APIRouter(tags=["mcp"])
 
 SERVER_NAME = "stashiq-readonly"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.1.0"
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0]
 
@@ -49,8 +50,10 @@ INSTRUCTIONS = (
     "Read-only access to StashIQ, the equipment inventory for Amazing Athletes / "
     "Little Medical School. Equipment is stored as items in bins; bins sit at "
     "locations. Every quantity change is logged in the history with an action "
-    "(for example check-out, check-in, restock). Nothing can be changed "
-    "through this connector."
+    "(for example check-out, check-in, restock). Bins marked is_coach hold "
+    "equipment issued to one coach; that equipment is not available stock. "
+    "Use stock_status to find items that need reordering and list_coaches to "
+    "see who has what. Nothing can be changed through this connector."
 )
 
 
@@ -128,7 +131,10 @@ def _item_dict(item: Item) -> dict:
 def tool_list_locations(db: Session, args: dict) -> dict:
     rows = db.query(Location).order_by(Location.id).all()
     bin_counts = dict(
-        db.query(Bin.location_id, func.count(Bin.id)).group_by(Bin.location_id).all()
+        db.query(Bin.location_id, func.count(Bin.id))
+        .filter(Bin.is_coach.is_(False))
+        .group_by(Bin.location_id)
+        .all()
     )
     return {
         "locations": [
@@ -136,6 +142,7 @@ def tool_list_locations(db: Session, args: dict) -> dict:
             for loc in rows
         ],
         "bins_without_location": bin_counts.get(None, 0),
+        "coach_bins": db.query(func.count(Bin.id)).filter(Bin.is_coach.is_(True)).scalar(),
     }
 
 
@@ -152,6 +159,11 @@ def tool_list_bins(db: Session, args: dict) -> dict:
             q = q.filter(Bin.location_id.is_(None))
         else:
             q = q.filter(Bin.location_id == location_id)
+    bin_type = args.get("bin_type") or "all"
+    if bin_type not in ("all", "storage", "coach"):
+        raise ToolInputError("bin_type must be all, storage or coach")
+    if bin_type != "all":
+        q = q.filter(Bin.is_coach.is_(bin_type == "coach"))
     bins = q.order_by(Bin.id).all()
 
     out = []
@@ -160,6 +172,7 @@ def tool_list_bins(db: Session, args: dict) -> dict:
         entry: dict[str, Any] = {
             "id": b.id,
             "name": b.name,
+            "is_coach": bool(b.is_coach),
             "location": _location_dict(b.location),
             "location_notes": b.location_notes,
             "updated_at": _iso(b.updated_at),
@@ -193,6 +206,7 @@ def tool_get_bin(db: Session, args: dict) -> dict:
     return {
         "id": b.id,
         "name": b.name,
+        "is_coach": bool(b.is_coach),
         "location": _location_dict(b.location),
         "location_notes": b.location_notes,
         "updated_at": _iso(b.updated_at),
@@ -213,7 +227,18 @@ def tool_list_items(db: Session, args: dict) -> dict:
     if category:
         q = q.filter(func.lower(Item.category) == category.lower())
     items = q.order_by(Item.name).all()
-    return {"items": [_item_dict(i) for i in items], "count": len(items)}
+    policies = {p.item_id: p for p in db.query(StockPolicy).all()}
+    return {
+        "items": [
+            {
+                **_item_dict(i),
+                "min_quantity": policies[i.id].min_quantity if i.id in policies else None,
+                "target_quantity": policies[i.id].target_quantity if i.id in policies else None,
+            }
+            for i in items
+        ],
+        "count": len(items),
+    }
 
 
 def tool_search_items(db: Session, args: dict) -> dict:
@@ -246,6 +271,7 @@ def tool_search_items(db: Session, args: dict) -> dict:
                 "quantity": r.quantity,
                 "bin_id": r.bin_id,
                 "bin_name": r.bin.name,
+                "is_coach": bool(r.bin.is_coach),
                 "location": _location_dict(r.bin.location),
             }
             for r in rows
@@ -268,6 +294,7 @@ def tool_inventory_totals(db: Session, args: dict) -> dict:
         .all()
     )
     per_item: dict[UUID, dict] = {}
+    with_coaches: dict[UUID, int] = defaultdict(int)
     for r in rows:
         if location_id and r.bin.location_id != location_id:
             continue
@@ -277,6 +304,9 @@ def tool_inventory_totals(db: Session, args: dict) -> dict:
             r.item_id,
             {**_item_dict(r.item), "total_quantity": 0, "by_location": defaultdict(int), "bins": []},
         )
+        if r.bin.is_coach:
+            with_coaches[r.item_id] += r.quantity
+            continue
         e["total_quantity"] += r.quantity
         if r.quantity > 0:
             loc_name = r.bin.location.name if r.bin.location else "(no location)"
@@ -294,8 +324,9 @@ def tool_inventory_totals(db: Session, args: dict) -> dict:
             )
 
     totals = []
-    for e in per_item.values():
-        if not include_zero and e["total_quantity"] <= 0:
+    for item_id, e in per_item.items():
+        e["with_coaches_quantity"] = with_coaches.get(item_id, 0)
+        if not include_zero and e["total_quantity"] <= 0 and e["with_coaches_quantity"] <= 0:
             continue
         e["by_location"] = dict(e["by_location"])
         totals.append(e)
@@ -377,17 +408,6 @@ def tool_inventory_history(db: Session, args: dict) -> dict:
     return {"entries": entries, "count": len(entries), "truncated": truncated}
 
 
-def _guess_action_ids(db: Session) -> tuple[list[str], list[str]]:
-    out_ids, in_ids = [], []
-    for a in db.query(Action).all():
-        text = f"{a.id} {a.name}".lower().replace("-", "").replace("_", "").replace(" ", "")
-        if "checkout" in text or "checkedout" in text:
-            out_ids.append(a.id)
-        elif "checkin" in text or "checkedin" in text or "return" in text:
-            in_ids.append(a.id)
-    return out_ids, in_ids
-
-
 def tool_outstanding_checkouts(db: Session, args: dict) -> dict:
     """Check-outs not yet matched by check-ins, per item across all bins.
 
@@ -398,7 +418,7 @@ def tool_outstanding_checkouts(db: Session, args: dict) -> dict:
     checkin_ids = _str_list(args, "checkin_action_ids")
     guessed = False
     if not checkout_ids:
-        guess_out, guess_in = _guess_action_ids(db)
+        guess_out, guess_in = guess_action_ids(db)
         checkout_ids = guess_out
         checkin_ids = checkin_ids or guess_in
         guessed = True
@@ -421,6 +441,9 @@ def tool_outstanding_checkouts(db: Session, args: dict) -> dict:
             func.max(InventoryLog.timestamp),
         )
         .filter(InventoryLog.action_id.in_(checkout_ids + checkin_ids))
+        # Only the storage side of coach transfers counts.
+        .filter(InventoryLog.action_id != COACH_ACTION_ID)
+        .filter(InventoryLog.bin_id.notin_(db.query(Bin.id).filter(Bin.is_coach.is_(True))))
         .filter(InventoryLog.timestamp >= datetime.combine(since, time.min))
         .group_by(InventoryLog.item_id, InventoryLog.bin_id, InventoryLog.action_id)
     )
@@ -489,6 +512,79 @@ def tool_outstanding_checkouts(db: Session, args: dict) -> dict:
     }
 
 
+def tool_stock_status(db: Session, args: dict) -> dict:
+    category = (args.get("category") or "").strip().lower()
+    wanted = args.get("status") or None
+    if wanted and wanted not in STATUSES:
+        raise ToolInputError(f"status must be one of {', '.join(STATUSES)}")
+    needs_only = bool(args.get("needs_order_only", False))
+
+    levels = [
+        lv for lv in stock_levels(db)
+        if not category or (lv["item"].category or "").lower() == category
+    ]
+    monitored = [lv for lv in levels if lv["status"]]
+    monitored.sort(key=lambda lv: (STATUSES.index(lv["status"]), lv["item"].name.lower()))
+    counts = {s: sum(1 for lv in monitored if lv["status"] == s) for s in STATUSES}
+
+    out = []
+    for lv in monitored:
+        if wanted and lv["status"] != wanted:
+            continue
+        if needs_only and not lv["needs_order"]:
+            continue
+        order = lv["order"]
+        out.append({
+            **_item_dict(lv["item"]),
+            "status": lv["status"],
+            "needs_order": lv["needs_order"],
+            "available_quantity": lv["available"],
+            "min_quantity": lv["min_quantity"],
+            "target_quantity": lv["target_quantity"],
+            "suggested_order_quantity": lv["suggested_order_quantity"],
+            "on_order": {**order, "ordered_at": _iso(order["ordered_at"])} if order else None,
+            "with_coaches_quantity": lv["with_coaches"],
+            "bins": lv["bins"],
+        })
+    return {
+        "items": out,
+        "count": len(out),
+        "counts_by_status": counts,
+        "unmonitored_items": len(levels) - len(monitored),
+        "note": (
+            "available_quantity sums storage bins only; equipment in coach bins is "
+            "excluded. 'out' means none available, 'low' means at or below "
+            "min_quantity. Items with an open order are 'on_order' and do not need "
+            "ordering. suggested_order_quantity refills to target_quantity and is "
+            "null when no target is set. Items without a minimum are not listed."
+        ),
+    }
+
+
+def tool_list_coaches(db: Session, args: dict) -> dict:
+    name = (args.get("name") or "").strip().lower()
+    rows = (
+        db.query(Bin)
+        .options(joinedload(Bin.contents).joinedload(BinContent.item))
+        .filter(Bin.is_coach.is_(True))
+        .all()
+    )
+    out = []
+    for b in sorted(rows, key=lambda b: b.name.lower()):
+        if name and name not in b.name.lower():
+            continue
+        held = sorted((c for c in b.contents if c.quantity > 0), key=lambda c: c.item.name.lower())
+        out.append({
+            "bin_id": b.id,
+            "name": b.name,
+            "notes": b.location_notes,
+            "updated_at": _iso(b.updated_at),
+            "total_units": sum(c.quantity for c in held),
+            "equipment": [{**_item_dict(c.item), "quantity": c.quantity} for c in held],
+        })
+    return {"coaches": out, "count": len(out)}
+
+
 _DATE = {"type": "string", "description": "Date as YYYY-MM-DD"}
 
 TOOLS: dict[str, dict[str, Any]] = {
@@ -499,11 +595,12 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "list_bins": {
         "fn": tool_list_bins,
-        "description": "List bins with their location and current contents (items and quantities). Optionally filter to one location.",
+        "description": "List bins with their location and current contents (items and quantities). Optionally filter to one location or to storage/coach bins. is_coach marks equipment issued to a coach.",
         "schema": {
             "type": "object",
             "properties": {
                 "location_id": {"type": "string", "description": "Only bins at this location id; empty string for bins with no location."},
+                "bin_type": {"type": "string", "enum": ["all", "storage", "coach"], "description": "Storage bins, coach bins, or all (default all)."},
                 "include_contents": {"type": "boolean", "description": "Include each bin's items (default true)."},
             },
         },
@@ -539,7 +636,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "inventory_totals": {
         "fn": tool_inventory_totals,
-        "description": "Total on-hand quantity of each item across all bins, with a breakdown by location and bin. Use this to compare against equipment requirements.",
+        "description": "Total available quantity of each item across storage bins, with a breakdown by location and bin. Equipment issued to coaches is excluded from total_quantity and reported as with_coaches_quantity. Use this to compare against equipment requirements.",
         "schema": {
             "type": "object",
             "properties": {
@@ -578,6 +675,28 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "since": _DATE,
                 "checkout_action_ids": {"type": "array", "items": {"type": "string"}},
                 "checkin_action_ids": {"type": "array", "items": {"type": "string"}},
+            },
+        },
+    },
+    "stock_status": {
+        "fn": tool_stock_status,
+        "description": "Compare available stock with each item's minimum. Shows which items need reordering (needs_order), how many to order, and which are already on order. Use this to create reorder action items.",
+        "schema": {
+            "type": "object",
+            "properties": {
+                "needs_order_only": {"type": "boolean", "description": "Only items that are out or low and not already on order (default false)."},
+                "status": {"type": "string", "enum": list(STATUSES)},
+                "category": {"type": "string"},
+            },
+        },
+    },
+    "list_coaches": {
+        "fn": tool_list_coaches,
+        "description": "List coaches and the equipment currently issued to each. Use inventory_history with a coach's bin_id for issue and return dates.",
+        "schema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Filter by part of the coach's name."},
             },
         },
     },

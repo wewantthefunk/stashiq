@@ -1,4 +1,6 @@
 import type {
+  StockLevel,
+  TransferLine,
   BinCreate,
   BinDetail,
   BinSummary,
@@ -340,4 +342,79 @@ export function revokeApiKey(keyId: string, token: string) {
   return request<void>(`/api/api-keys/${encodeURIComponent(keyId)}`, {
     method: "DELETE",
   }, token);
+}
+
+function send<T>(method: string, path: string, token: string, payload?: unknown) {
+  return request<T>(
+    path,
+    { method, body: payload === undefined ? undefined : JSON.stringify(payload) },
+    token,
+  );
+}
+
+export function createCoach(payload: { name: string; notes: string | null }, token: string) {
+  return send<BinSummary>("POST", "/api/coaches", token, payload);
+}
+
+export function issueToCoach(
+  coachId: string,
+  payload: { items: (TransferLine & { from_bin_id: string | null })[]; notes: string | null },
+  token: string,
+) {
+  return send<void>("POST", `/api/coaches/${encodeURIComponent(coachId)}/issue`, token, payload);
+}
+
+export function returnFromCoach(
+  coachId: string,
+  payload: { to_bin_id: string; items: TransferLine[]; notes: string | null },
+  token: string,
+) {
+  return send<void>("POST", `/api/coaches/${encodeURIComponent(coachId)}/return`, token, payload);
+}
+
+export function removeFromCoach(
+  coachId: string,
+  payload: { action_id: string; items: TransferLine[]; notes: string | null },
+  token: string,
+) {
+  return send<void>("POST", `/api/coaches/${encodeURIComponent(coachId)}/remove`, token, payload);
+}
+
+const stockPath = (itemId: string, rest: string) =>
+  `/api/stock/${encodeURIComponent(itemId)}/${rest}`;
+
+export function listStock(token: string) {
+  return request<StockLevel[]>("/api/stock", {}, token);
+}
+
+export function setThresholds(
+  itemId: string,
+  payload: { min_quantity: number; target_quantity: number | null },
+  token: string,
+) {
+  return send<StockLevel>("PUT", stockPath(itemId, "thresholds"), token, payload);
+}
+
+export function removeThresholds(itemId: string, token: string) {
+  return send<StockLevel>("DELETE", stockPath(itemId, "thresholds"), token);
+}
+
+export function placeOrder(
+  itemId: string,
+  payload: { quantity: number; note: string | null },
+  token: string,
+) {
+  return send<StockLevel>("POST", stockPath(itemId, "order"), token, payload);
+}
+
+export function cancelOrder(itemId: string, token: string) {
+  return send<StockLevel>("DELETE", stockPath(itemId, "order"), token);
+}
+
+export function receiveOrder(
+  itemId: string,
+  payload: { bin_id: string; quantity: number; action_id: string; close_order: boolean },
+  token: string,
+) {
+  return send<StockLevel>("POST", stockPath(itemId, "order/receive"), token, payload);
 }

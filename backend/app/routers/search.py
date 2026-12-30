@@ -67,6 +67,7 @@ def search_items_in_bins(
             location_name=row.bin.location.name if row.bin.location else None,
             item=row.item,
             quantity=row.quantity,
+            is_coach=row.bin.is_coach,
         )
         for row in rows
     ]

@@ -144,6 +144,7 @@ class BinSummary(BaseModel):
     location: LocationRead | None = None
     updated_at: datetime
     is_empty: bool = True
+    is_coach: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -214,6 +215,7 @@ class ItemBinSearchHit(BaseModel):
     location_name: str | None
     item: ItemRead
     quantity: int
+    is_coach: bool = False
 
 
 class ActionSummaryItem(BaseModel):
@@ -270,3 +272,77 @@ class InventoryLogView(BaseModel):
     new_quantity: int
     notes: str | None
     timestamp: datetime
+
+
+MAX_QTY = 1_000_000
+
+
+class CoachCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    notes: str | None = Field(default=None, max_length=512)
+
+    @field_validator("name")
+    @classmethod
+    def name_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Name is required")
+        return value.strip()
+
+
+class TransferLine(BaseModel):
+    item_id: UUID
+    quantity: int = Field(gt=0, le=MAX_QTY)
+
+
+class _Transfer(BaseModel):
+    items: list[TransferLine] = Field(min_length=1, max_length=500)
+    notes: str | None = Field(default=None, max_length=200)
+
+    @field_validator("items")
+    @classmethod
+    def no_duplicates(cls, value: list[TransferLine]) -> list[TransferLine]:
+        if len({line.item_id for line in value}) != len(value):
+            raise ValueError("Each item may appear only once")
+        return value
+
+
+class IssueLine(TransferLine):
+    # None records gear that was already checked out earlier.
+    from_bin_id: str | None = None
+
+
+class CoachIssue(BaseModel):
+    items: list[IssueLine] = Field(min_length=1, max_length=500)
+    notes: str | None = Field(default=None, max_length=200)
+
+    @field_validator("items")
+    @classmethod
+    def no_duplicates(cls, value: list[IssueLine]) -> list[IssueLine]:
+        if len({(line.item_id, line.from_bin_id) for line in value}) != len(value):
+            raise ValueError("Each item may appear only once per bin")
+        return value
+
+
+class CoachReturn(_Transfer):
+    to_bin_id: str
+
+
+class CoachRemove(_Transfer):
+    action_id: str = Field(min_length=1, max_length=32)
+
+
+class StockThresholds(BaseModel):
+    min_quantity: int = Field(ge=0, le=MAX_QTY)
+    target_quantity: int | None = Field(default=None, gt=0, le=MAX_QTY)
+
+
+class StockOrderCreate(BaseModel):
+    quantity: int = Field(gt=0, le=MAX_QTY)
+    note: str | None = Field(default=None, max_length=255)
+
+
+class StockOrderReceive(BaseModel):
+    bin_id: str
+    quantity: int = Field(gt=0, le=MAX_QTY)
+    action_id: str = Field(min_length=1, max_length=32)
+    close_order: bool = True
