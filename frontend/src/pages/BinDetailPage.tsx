@@ -10,6 +10,7 @@ import {
 } from "../api/client";
 import type { BinDetail, InventoryAction, Item } from "../api/types";
 import { BinEmptyBadge } from "../components/BinEmptyBadge";
+import { ItemPicker } from "../components/ItemPicker";
 import { useAuth } from "../context/AuthContext";
 
 export function BinDetailPage() {
@@ -25,6 +26,7 @@ export function BinDetailPage() {
 
   const [addItemId, setAddItemId] = useState("");
   const [addPending, setAddPending] = useState(1);
+  const [pickerKey, setPickerKey] = useState(0);
 
   const reload = useCallback(async () => {
     if (!token || !binId) return;
@@ -86,6 +88,10 @@ export function BinDetailPage() {
         const { [itemId]: _, ...rest } = prev;
         return rest;
       });
+      if (itemId === addItemId) {
+        setAddItemId("");
+        setPickerKey((k) => k + 1);
+      }
       await reload();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Update failed.");
@@ -211,18 +217,12 @@ export function BinDetailPage() {
             Set quantity, choose an action above, then update.
           </p>
           <div className="mt-3 space-y-3">
-            <select
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            <ItemPicker
+              key={pickerKey}
+              items={notInBin}
               value={addItemId}
-              onChange={(e) => setAddItemId(e.target.value)}
-            >
-              <option value="">Select item…</option>
-              {notInBin.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} ({item.category})
-                </option>
-              ))}
-            </select>
+              onChange={setAddItemId}
+            />
             <QtyControls
               disabled={!addItemId || busyItem !== null}
               onMinus={() => setAddPending((n) => Math.max(1, n - 1))}
