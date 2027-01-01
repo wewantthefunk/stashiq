@@ -173,7 +173,10 @@ def get_bin(
             "quantity": c.quantity,
             "updated_at": c.updated_at,
         }
-        for c in bin_row.contents
+        for c in sorted(
+            bin_row.contents,
+            key=lambda c: (-c.quantity, c.item.name.casefold()),
+        )
     ]
     loc = bin_row.location
     is_empty = not any(c.quantity > 0 for c in bin_row.contents)

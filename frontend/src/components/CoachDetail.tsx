@@ -13,6 +13,7 @@ import {
 } from "../api/client";
 import type { BinDetail, BinSummary, InventoryAction, InventoryLog, Item, StockLevel } from "../api/types";
 import { useAuth } from "../context/AuthContext";
+import { sortBinContents } from "../lib/binContents";
 import { errorText, formatUtcDate, inputClass, writeOffActions } from "../lib/stock";
 import { IssueKitPanel } from "./IssueKitPanel";
 import { ItemPicker } from "./ItemPicker";
@@ -50,9 +51,7 @@ export function CoachDetail({
   }, [token, coach]);
 
   if (!token) return null;
-  const held = coach.contents
-    .filter((c) => c.quantity > 0)
-    .sort((a, b) => a.item.name.localeCompare(b.item.name));
+  const held = sortBinContents(coach.contents.filter((c) => c.quantity > 0));
 
   function open(next: Mode) {
     setMessage(null);
