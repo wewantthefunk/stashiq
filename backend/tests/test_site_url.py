@@ -4,12 +4,12 @@ import app.site_url as site_url
 
 
 def test_bin_deep_link_prefers_public_url(monkeypatch):
-    monkeypatch.setenv("PUBLIC_URL", "stashiq-test.wewantthefunk.top")
-    monkeypatch.setenv("FRONTEND_BASE_URL", "http://192.168.1.11:3000")
+    monkeypatch.setenv("PUBLIC_URL", "stashiq-test.example.com")
+    monkeypatch.setenv("FRONTEND_BASE_URL", "http://192.0.2.11:3000")
     reload(site_url)
     assert (
         site_url.bin_deep_link("B1")
-        == "https://stashiq-test.wewantthefunk.top/bins/B1"
+        == "https://stashiq-test.example.com/bins/B1"
     )
 
 
