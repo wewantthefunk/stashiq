@@ -18,7 +18,7 @@ cp .env.example .env   # optional
 
 ## Production (Docker + Cloudflare Tunnel)
 
-Self-hosted example: app on **192.168.1.6**, public URL **`https://stashiq.wewantthefunk.top`**, `cloudflared` on the same machine proxying to the frontend.
+Self-hosted example: app on **192.0.2.10**, public URL **`https://stashiq.example.com`**, `cloudflared` on the same machine proxying to the frontend.
 
 1. Copy and edit `.env` — set `JWT_SECRET`, `POSTGRES_PASSWORD`, `PUBLIC_URL`, `FRONTEND_BASE_URL`, `CORS_ALLOW_ALL=false`, `CORS_ORIGINS`, and `SMTP_*`. See the production block in `.env.example`.
 
@@ -33,7 +33,7 @@ Self-hosted example: app on **192.168.1.6**, public URL **`https://stashiq.wewan
 
    ```yaml
    ingress:
-     - hostname: stashiq.wewantthefunk.top
+     - hostname: stashiq.example.com
        service: http://127.0.0.1:3000
      - service: http_status:404
    ```
@@ -50,7 +50,7 @@ Do **not** use `./scripts/compose-up.sh` on the production host — it overwrite
 
 Updates: `git pull && ./scripts/compose-prod.sh up --build -d`
 
-`compose-up.sh` detects this machine's LAN IP (e.g. `192.168.1.11`) and writes `FRONTEND_BASE_URL` / CORS in `.env` before starting Docker. Run it again when you change networks so phones always get the right URL.
+`compose-up.sh` detects this machine's LAN IP (e.g. `192.0.2.11`) and writes `FRONTEND_BASE_URL` / CORS in `.env` before starting Docker. Run it again when you change networks so phones always get the right URL.
 
 Default **host** ports (override in `.env`):
 
@@ -84,7 +84,7 @@ curl -X POST http://localhost:8001/api/auth/register \
 
 Log in with form data at `POST /api/auth/login` (`username`, `password`) to receive a JWT.
 
-Set **`PUBLIC_URL`** in `.env` for bin QR codes (e.g. `https://stashiq-test.wewantthefunk.top`). This overrides `FRONTEND_BASE_URL` for deep links. `FRONTEND_BASE_URL` stays for local/LAN access. Print from **Admin → Bins → Label** or `/bins/{id}/label`.
+Set **`PUBLIC_URL`** in `.env` for bin QR codes (e.g. `https://stashiq-test.example.com`). This overrides `FRONTEND_BASE_URL` for deep links. `FRONTEND_BASE_URL` stays for local/LAN access. Print from **Admin → Bins → Label** or `/bins/{id}/label`.
 
 **Printing QR labels (2 per page):** Use **Chrome or Brave**. Firefox’s print layout engine often paginates one label per page after the first sheet; the app shows a warning in Firefox. Workaround: open the same print URL in Chrome, save PDF, then print the PDF.
 
@@ -101,15 +101,15 @@ Vite proxies `/api` to the backend; you usually do **not** need `VITE_API_URL`.
 
 ### Use from your phone (same Wi‑Fi)
 
-Your phone (e.g. `192.168.1.5`) must open the **laptop’s LAN IP**, not `localhost`. API calls go through port **3000** only (Vite proxy).
+Your phone (e.g. `192.0.2.12`) must open the **laptop’s LAN IP**, not `localhost`. API calls go through port **3000** only (Vite proxy).
 
 ```bash
 ./scripts/compose-up.sh up --build -d
 ```
 
-On the phone, open the URL printed by the script (e.g. `http://192.168.1.11:3000`). In the app: **Admin → Mobile** for the current link, QR, and copy button.
+On the phone, open the URL printed by the script (e.g. `http://192.0.2.11:3000`). In the app: **Admin → Mobile** for the current link, QR, and copy button.
 
-Override detection: `STASHIQ_LAN_IP=192.168.1.11 ./scripts/compose-up.sh up -d`. Laptop-only (no LAN rewrite): `STASHIQ_LOCALHOST_ONLY=1 docker compose up`.
+Override detection: `STASHIQ_LAN_IP=192.0.2.11 ./scripts/compose-up.sh up -d`. Laptop-only (no LAN rewrite): `STASHIQ_LOCALHOST_ONLY=1 docker compose up`.
 
 Manual IP check: `./scripts/detect-lan-ip.sh`
 
@@ -123,7 +123,7 @@ Manual IP check: `./scripts/detect-lan-ip.sh`
    sudo ./scripts/open-lan-firewall.sh
    ```
 
-2. **Use plain HTTP:** `http://192.168.1.11:3000` — not `https://`.
+2. **Use plain HTTP:** `http://192.0.2.11:3000` — not `https://`.
 
 3. **Router:** turn off **AP / client isolation** on Wi‑Fi; guest networks often block device-to-device traffic.
 
