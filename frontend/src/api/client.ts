@@ -3,6 +3,7 @@ import type {
   Kit,
   StockLevel,
   TransferLine,
+  BinContent,
   BinCreate,
   BinDetail,
   BinSummary,
@@ -323,7 +324,7 @@ export function adjustInventory(
   payload: InventoryAdjust,
   token: string,
 ) {
-  return request(`/api/bins/${encodeURIComponent(binId)}/adjust`, {
+  return request<BinContent>(`/api/bins/${encodeURIComponent(binId)}/adjust`, {
     method: "POST",
     body: JSON.stringify(payload),
   }, token);

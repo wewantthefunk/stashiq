@@ -74,6 +74,43 @@ def test_delete_empty_bin(client, auth_headers, inventory_action):
     assert any(e["bin_id"] == "B1" for e in logs.json())
 
 
+def test_bin_contents_sorted_by_quantity_then_name(client, auth_headers, inventory_action):
+    headers, _ = auth_headers
+    client.post("/api/bins", json={"id": "B1", "name": "Gear"}, headers=headers)
+
+    items = {}
+    for name, qty in (
+        ("cones", 4),
+        ("Balls", 4),
+        ("Bibs", 10),
+        ("Agility ladder", 1),
+    ):
+        item = client.post(
+            "/api/items",
+            json={"name": name, "category": "gear"},
+            headers=headers,
+        ).json()
+        items[name] = item
+        client.post(
+            "/api/bins/B1/adjust",
+            json={
+                "item_id": item["id"],
+                "change_amount": qty,
+                "action_id": inventory_action,
+            },
+            headers=headers,
+        )
+
+    detail = client.get("/api/bins/B1", headers=headers)
+    assert detail.status_code == 200
+    assert [(row["item"]["name"], row["quantity"]) for row in detail.json()["contents"]] == [
+        ("Bibs", 10),
+        ("Balls", 4),
+        ("cones", 4),
+        ("Agility ladder", 1),
+    ]
+
+
 def test_bin_qr_returns_png(client, auth_headers):
     headers, _ = auth_headers
     client.post(

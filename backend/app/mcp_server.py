@@ -182,7 +182,7 @@ def tool_list_bins(db: Session, args: dict) -> dict:
         if include_contents:
             entry["contents"] = [
                 {**_item_dict(c.item), "quantity": c.quantity}
-                for c in sorted(stocked, key=lambda c: c.item.name.lower())
+                for c in sorted(stocked, key=lambda c: (-c.quantity, c.item.name.casefold()))
             ]
         out.append(entry)
     return {"bins": out, "count": len(out)}
@@ -216,7 +216,7 @@ def tool_get_bin(db: Session, args: dict) -> dict:
                 "quantity": c.quantity,
                 "updated_at": _iso(c.updated_at),
             }
-            for c in sorted(b.contents, key=lambda c: c.item.name.lower())
+            for c in sorted(b.contents, key=lambda c: (-c.quantity, c.item.name.casefold()))
         ],
     }
 
@@ -573,7 +573,7 @@ def tool_list_coaches(db: Session, args: dict) -> dict:
     for b in sorted(rows, key=lambda b: b.name.lower()):
         if name and name not in b.name.lower():
             continue
-        held = sorted((c for c in b.contents if c.quantity > 0), key=lambda c: c.item.name.lower())
+        held = sorted((c for c in b.contents if c.quantity > 0), key=lambda c: (-c.quantity, c.item.name.casefold()))
         out.append({
             "bin_id": b.id,
             "name": b.name,

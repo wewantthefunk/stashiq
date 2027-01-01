@@ -11,6 +11,7 @@ import {
 import type { BinDetail, InventoryAction, Item } from "../api/types";
 import { BinEmptyBadge } from "../components/BinEmptyBadge";
 import { CoachDetail } from "../components/CoachDetail";
+import { sortBinContents, withUpdatedBinContent } from "../lib/binContents";
 import { userActions } from "../lib/stock";
 import { ItemPicker } from "../components/ItemPicker";
 import { useAuth } from "../context/AuthContext";
@@ -81,7 +82,7 @@ export function BinDetailPage() {
     setBusyItem(itemId);
     setError(null);
     try {
-      await adjustInventory(
+      const updated = await adjustInventory(
         binId,
         { item_id: itemId, change_amount: delta, action_id: selectedActionId },
         token,
@@ -89,6 +90,15 @@ export function BinDetailPage() {
       setPending((prev) => {
         const { [itemId]: _, ...rest } = prev;
         return rest;
+      });
+      setBin((prev) => {
+        if (!prev) return prev;
+        const contents = withUpdatedBinContent(prev.contents, updated);
+        return {
+          ...prev,
+          contents,
+          is_empty: !contents.some((row) => row.quantity > 0),
+        };
       });
       if (itemId === addItemId) {
         setAddItemId("");
@@ -153,7 +163,7 @@ export function BinDetailPage() {
           <p className="text-sm text-slate-500">No equipment in this bin yet.</p>
         ) : (
           <ul className="space-y-3">
-            {bin.contents.map((row) => {
+            {sortBinContents(bin.contents).map((row) => {
               const delta = pending[row.item.id] ?? 0;
               const preview = row.quantity + delta;
               return (
