@@ -30,13 +30,13 @@ Available stock is the total across storage bins only. An item with a minimum is
 
 New users are invited by **email** (no password on create). They open `/welcome?token=…` from the invite link, set a password, and sign in. Configure `SMTP_*` in `.env` to send invites automatically; otherwise the admin UI shows a copyable link.
 
-Signed-in users can change password under **Account**. **Forgot password** always responds with a generic message (never returns a reset link). When the account exists, the password is rotated and an email is sent if SMTP is configured. Without SMTP, users need an admin **Resend invite** to obtain a link manually.
+Signed-in users can change password under **Account**. **Forgot password** always responds with a generic message (never returns a reset link). If the account exists and SMTP is configured, it emails a link to choose a new password. The current password keeps working until then. An admin can also use **Admin → Users → Reset password**, which emails the link, or shows it to copy if the email can't be sent.
 
 All routes except login, forgot-password, invite verify/accept, and health require `Authorization: Bearer <token>`.
 
 ## API keys (agents & automation)
 
-Admins create keys under **Admin → API keys**. The full key (`stiq_…`) is shown **once**; only a short prefix is stored in the UI afterward. Keys are hashed on the server with `JWT_SECRET`, or with `API_KEY_PEPPER` if the backend has that variable set. `docker-compose.yml` does not currently pass `API_KEY_PEPPER` to the backend.
+Admins create keys under **Admin → API keys**. The full key (`stiq_…`) is shown **once**; only a short prefix is stored in the UI afterward. Keys are hashed on the server with `JWT_SECRET`, or with `API_KEY_PEPPER` if you set it in `.env`. Setting or changing it stops existing keys working, so create new ones afterwards.
 
 Use the same header as a login JWT:
 

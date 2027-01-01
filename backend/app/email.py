@@ -73,8 +73,8 @@ def send_password_reset_email(*, to_email: str, reset_url: str) -> bool:
         f"You requested a password reset for StashIQ.\n\n"
         f"Choose a new password here (link expires in 7 days):\n\n"
         f"{reset_url}\n\n"
-        f"Your previous password no longer works.\n\n"
-        f"If you didn't request this, contact an admin."
+        f"Your current password keeps working until you choose a new one.\n\n"
+        f"If you didn't request this, you can ignore this message."
     )
 
     try:

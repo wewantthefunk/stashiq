@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import AuthContext, hash_password, require_admin
 from app.database import get_db
-from app.email import send_invite_email
-from app.invites import invite_url, issue_invite
+from app.email import send_invite_email, send_password_reset_email
+from app.invites import invite_url, issue_invite, issue_password_link
 from app.models import User
 from app.schemas import (
     UserAdminCreate,
@@ -75,24 +75,23 @@ def resend_invite(
     db: Annotated[Session, Depends(get_db)],
     _: Annotated[AuthContext, Depends(require_admin)],
 ):
+    """Resend an invite or, if the user already has a password, send a reset link."""
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-    if user.password_set:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User has already set a password",
-        )
-    token = issue_invite(user)
+    token = issue_password_link(user) if user.password_set else issue_invite(user)
     db.commit()
     db.refresh(user)
     link = invite_url(token)
-    sent = send_invite_email(to_email=user.username, invite_url=link)
+    if user.password_set:
+        sent = send_password_reset_email(to_email=user.username, reset_url=link)
+    else:
+        sent = send_invite_email(to_email=user.username, invite_url=link)
     return UserCreatedResponse(
         id=user.id,
         email=user.username,
         role=user.role,
-        password_set=False,
+        password_set=user.password_set,
         email_sent=sent,
         invite_url=None if sent else link,
     )
