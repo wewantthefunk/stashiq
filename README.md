@@ -12,11 +12,6 @@ StashIQ tracks equipment for a youth sports business: what it owns, which bin ea
 
 The business's staff use it in a phone or desktop browser. Operators look up items, adjust quantities, issue equipment to coaches and manage stock levels. Admins also manage bins, locations, items, users and API keys.
 
-<!-- SCREENSHOT: save it as docs/images/stock.png, then replace the line below with:
-![The Stock page, with items grouped by stock level](docs/images/stock.png)
-Use made-up data only: no real names, email addresses or web addresses. -->
-*Screenshot to be added: the Stock page.*
-
 ## Run it with Docker
 
 You need Docker with Compose.

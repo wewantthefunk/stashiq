@@ -119,3 +119,37 @@ def test_update_role_and_delete_user(client, db_session):
 
     delete = client.delete(f"/api/users/{user_id}", headers=headers)
     assert delete.status_code == 204
+
+
+def test_admin_reset_link_keeps_current_password(client, db_session, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    headers = _admin_headers(client, db_session)
+    user = User(
+        username="coach4@example.com",
+        password_hash=hash_password("remember1"),
+        role="operator",
+        password_set=True,
+    )
+    db_session.add(user)
+    db_session.commit()
+
+    def login(password):
+        return client.post(
+            "/api/auth/login",
+            data={"username": "coach4@example.com", "password": password},
+        ).status_code
+
+    reset = client.post(f"/api/users/{user.id}/resend-invite", headers=headers)
+    assert reset.status_code == 200
+    assert reset.json()["password_set"] is True
+    assert reset.json()["email_sent"] is False
+    token = reset.json()["invite_url"].split("token=")[-1]
+    assert login("remember1") == 200
+
+    accept = client.post(
+        "/api/auth/invite/accept",
+        json={"token": token, "password": "freshpass1"},
+    )
+    assert accept.status_code == 200
+    assert login("freshpass1") == 200
+    assert login("remember1") == 401

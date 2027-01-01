@@ -71,13 +71,21 @@ export function AdminUsersPanel() {
     try {
       const res = await resendInvite(u.id, token);
       if (res.email_sent) {
-        setSuccess(`Invite resent to ${u.email}.`);
+        setSuccess(
+          u.password_set
+            ? `Password reset link sent to ${u.email}.`
+            : `Invite resent to ${u.email}.`,
+        );
       } else {
-        setSuccess(`Share this invite link with ${u.email}:`);
+        setSuccess(
+          u.password_set
+            ? `Share this password reset link with ${u.email}:`
+            : `Share this invite link with ${u.email}:`,
+        );
         setPendingInviteUrl(res.invite_url);
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not resend invite.");
+      setError(err instanceof ApiError ? err.message : "Could not send the link.");
     }
   }
 
@@ -207,15 +215,13 @@ export function AdminUsersPanel() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {pending && (
-                    <button
-                      type="button"
-                      onClick={() => void handleResend(u)}
-                      className="rounded-lg border border-amber-500/40 px-2 py-1.5 text-xs text-amber-300"
-                    >
-                      Resend invite
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleResend(u)}
+                    className="rounded-lg border border-amber-500/40 px-2 py-1.5 text-xs text-amber-300"
+                  >
+                    {pending ? "Resend invite" : "Reset password"}
+                  </button>
                   <select
                     value={u.role}
                     disabled={isSelf}

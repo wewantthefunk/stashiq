@@ -11,8 +11,8 @@ from app.auth import (
     verify_password,
 )
 from app.database import get_db
-from app.email import send_password_reset_email
-from app.invites import find_user_by_invite, invite_url, issue_invite
+from app.email import send_password_reset_email, smtp_configured
+from app.invites import find_user_by_invite, invite_url, issue_password_link
 from app.models import User
 from app.schemas import (
     AcceptInviteRequest,
@@ -144,6 +144,9 @@ def change_password(
             detail="New password must be different from the current password",
         )
     user.password_hash = hash_password(body.new_password)
+    # A reset link sent earlier must not outlive the password it was meant to replace.
+    user.invite_token = None
+    user.invite_token_expires = None
     db.commit()
 
 
@@ -154,10 +157,12 @@ def forgot_password(
 ):
     email = _normalize_email(str(body.email))
     user = db.query(User).filter(User.username == email).first()
-    if user is None:
+    # Anyone can submit this form, so it must never change a password or, when no
+    # email can be sent, replace a link an admin has already shared.
+    if user is None or not smtp_configured():
         return ForgotPasswordResponse(message=_FORGOT_PASSWORD_MESSAGE)
 
-    token = issue_invite(user)
+    token = issue_password_link(user)
     db.commit()
     link = invite_url(token)
     send_password_reset_email(to_email=email, reset_url=link)

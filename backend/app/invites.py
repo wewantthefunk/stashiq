@@ -16,10 +16,17 @@ def new_invite_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-def issue_invite(user: User) -> str:
+def issue_password_link(user: User) -> str:
+    """Create a link token for choosing a password. Any current password keeps working."""
     token = new_invite_token()
     user.invite_token = token
     user.invite_token_expires = invite_expiry()
+    return token
+
+
+def issue_invite(user: User) -> str:
+    """Invite a user who has no password yet."""
+    token = issue_password_link(user)
     user.password_set = False
     user.password_hash = hash_password(secrets.token_urlsafe(24))
     return token
