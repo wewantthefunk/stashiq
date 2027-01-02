@@ -61,7 +61,9 @@ def test_operator_api_key_cannot_create_item(client, auth_headers):
     assert denied.status_code == 403
 
 
-def test_api_key_inventory_adjust_logged(client, db_session, auth_headers, inventory_action):
+def test_api_key_inventory_adjust_logged(
+    client, db_session, auth_headers, inventory_action
+):
     admin_headers, _ = auth_headers
 
     client.post(

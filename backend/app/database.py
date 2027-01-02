@@ -99,7 +99,9 @@ def migrate_inventory_logs_add_action_id() -> None:
         return
 
     with engine.begin() as conn:
-        conn.execute(text("ALTER TABLE inventory_logs ADD COLUMN action_id VARCHAR(32)"))
+        conn.execute(
+            text("ALTER TABLE inventory_logs ADD COLUMN action_id VARCHAR(32)")
+        )
 
 
 def migrate_inventory_logs_drop_bin_fk() -> None:
@@ -119,18 +121,14 @@ def migrate_inventory_logs_drop_bin_fk() -> None:
         return
 
     with engine.connect() as conn:
-        rows = conn.execute(
-            text(
-                """
+        rows = conn.execute(text("""
                 SELECT con.conname
                 FROM pg_constraint con
                 JOIN pg_class rel ON rel.oid = con.conrelid
                 WHERE rel.relname = 'inventory_logs'
                   AND con.contype = 'f'
                   AND con.conname LIKE '%bin_id%'
-                """
-            )
-        ).fetchall()
+                """)).fetchall()
         for (name,) in rows:
             conn.execute(text(f'ALTER TABLE inventory_logs DROP CONSTRAINT "{name}"'))
         conn.commit()

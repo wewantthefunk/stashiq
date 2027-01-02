@@ -39,6 +39,7 @@ These defaults are for trying it on your own computer. Before putting it online,
 - **Backend** (`backend/`): Python 3.11, FastAPI, SQLAlchemy, PostgreSQL 16
 - **Frontend** (`frontend/`): React, TypeScript, Vite, Tailwind, with QR scanning in the browser
 - **Tests**: pytest for the backend, Vitest for the frontend, both run by GitHub Actions
+- **Format**: Black for backend Python
 
 ## More
 

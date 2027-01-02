@@ -55,9 +55,7 @@ def search_items_in_bins(
         else:
             rows = [r for r in rows if r.bin.location_id == location_id]
 
-    rows.sort(
-        key=lambda row: search_hit_sort_key(matched[row.item_id], row.bin_id)
-    )
+    rows.sort(key=lambda row: search_hit_sort_key(matched[row.item_id], row.bin_id))
 
     return [
         ItemBinSearchHit(

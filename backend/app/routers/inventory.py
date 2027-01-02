@@ -21,11 +21,15 @@ def adjust_inventory(
 ):
     bin_row = db.get(Bin, bin_id)
     if bin_row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bin not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Bin not found"
+        )
 
     item = db.get(Item, body.item_id)
     if item is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Item not found"
+        )
 
     if body.change_amount == 0:
         raise HTTPException(

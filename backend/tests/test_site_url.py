@@ -7,10 +7,7 @@ def test_bin_deep_link_prefers_public_url(monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", "stashiq-test.example.com")
     monkeypatch.setenv("FRONTEND_BASE_URL", "http://192.0.2.11:3000")
     reload(site_url)
-    assert (
-        site_url.bin_deep_link("B1")
-        == "https://stashiq-test.example.com/bins/B1"
-    )
+    assert site_url.bin_deep_link("B1") == "https://stashiq-test.example.com/bins/B1"
 
 
 def test_bin_deep_link_falls_back_to_frontend_base(monkeypatch):

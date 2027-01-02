@@ -74,7 +74,9 @@ def test_delete_empty_bin(client, auth_headers, inventory_action):
     assert any(e["bin_id"] == "B1" for e in logs.json())
 
 
-def test_bin_contents_sorted_by_quantity_then_name(client, auth_headers, inventory_action):
+def test_bin_contents_sorted_by_quantity_then_name(
+    client, auth_headers, inventory_action
+):
     headers, _ = auth_headers
     client.post("/api/bins", json={"id": "B1", "name": "Gear"}, headers=headers)
 
@@ -103,7 +105,9 @@ def test_bin_contents_sorted_by_quantity_then_name(client, auth_headers, invento
 
     detail = client.get("/api/bins/B1", headers=headers)
     assert detail.status_code == 200
-    assert [(row["item"]["name"], row["quantity"]) for row in detail.json()["contents"]] == [
+    assert [
+        (row["item"]["name"], row["quantity"]) for row in detail.json()["contents"]
+    ] == [
         ("Bibs", 10),
         ("Balls", 4),
         ("cones", 4),

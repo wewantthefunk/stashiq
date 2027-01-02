@@ -4,7 +4,11 @@
 def test_first_admin_can_register(client):
     r = client.post(
         "/api/auth/register",
-        json={"username": "owner@example.com", "password": "secret123", "role": "admin"},
+        json={
+            "username": "owner@example.com",
+            "password": "secret123",
+            "role": "admin",
+        },
     )
     assert r.status_code == 201
 
@@ -12,7 +16,11 @@ def test_first_admin_can_register(client):
 def test_register_closed_once_users_exist(client, auth_headers):
     r = client.post(
         "/api/auth/register",
-        json={"username": "intruder@example.com", "password": "secret123", "role": "admin"},
+        json={
+            "username": "intruder@example.com",
+            "password": "secret123",
+            "role": "admin",
+        },
     )
     assert r.status_code == 403
     login = client.post(

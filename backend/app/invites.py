@@ -45,6 +45,9 @@ def find_user_by_invite(db: Session, token: str) -> User | None:
     user = db.query(User).filter(User.invite_token == token.strip()).first()
     if user is None:
         return None
-    if user.invite_token_expires is None or user.invite_token_expires < datetime.utcnow():
+    if (
+        user.invite_token_expires is None
+        or user.invite_token_expires < datetime.utcnow()
+    ):
         return None
     return user

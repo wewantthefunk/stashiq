@@ -5,7 +5,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 
-from app.api_keys import api_key_display_prefix, generate_api_key_plaintext, hash_api_key
+from app.api_keys import (
+    api_key_display_prefix,
+    generate_api_key_plaintext,
+    hash_api_key,
+)
 from app.auth import AuthContext, get_auth_context, require_admin
 from app.database import get_db
 from app.models import ApiKey, User
@@ -41,7 +45,9 @@ def list_api_keys(
     return [_list_entry(row) for row in rows]
 
 
-@router.post("", response_model=ApiKeyCreatedResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=ApiKeyCreatedResponse, status_code=status.HTTP_201_CREATED
+)
 def create_api_key(
     body: ApiKeyCreate,
     db: Annotated[Session, Depends(get_db)],
@@ -75,7 +81,9 @@ def revoke_api_key(
 ):
     row = db.get(ApiKey, key_id)
     if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="API key not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="API key not found"
+        )
     if row.revoked_at is not None:
         return
     row.revoked_at = datetime.utcnow()

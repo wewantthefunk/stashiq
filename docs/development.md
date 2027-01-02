@@ -34,6 +34,16 @@ npm run dev
 
 Vite passes `/api` to the backend, so you usually do **not** need `VITE_API_URL`.
 
+## Format
+
+Backend Python is formatted with [Black](https://black.readthedocs.io/). From `backend/`:
+
+```bash
+pip install -r requirements.txt
+black .
+black --check .
+```
+
 ## Tests
 
 Backend, with Python 3.11. The tests use an in-memory SQLite database:

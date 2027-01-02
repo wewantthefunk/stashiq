@@ -126,7 +126,9 @@ def get_current_user(
     return ctx.user
 
 
-def require_admin(ctx: Annotated[AuthContext, Depends(get_auth_context)]) -> AuthContext:
+def require_admin(
+    ctx: Annotated[AuthContext, Depends(get_auth_context)],
+) -> AuthContext:
     if ctx.role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

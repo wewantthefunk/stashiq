@@ -34,7 +34,17 @@ from app.auth import VIEWER_ROLE, _load_api_key
 from app.database import get_db
 from app.item_search import find_matching_items, search_hit_sort_key, search_tokens
 from app.log_views import inventory_log_row_to_view
-from app.models import Action, ApiKey, Bin, BinContent, InventoryLog, Item, Location, StockPolicy, User
+from app.models import (
+    Action,
+    ApiKey,
+    Bin,
+    BinContent,
+    InventoryLog,
+    Item,
+    Location,
+    StockPolicy,
+    User,
+)
 from app.stock import COACH_ACTION_ID, STATUSES, guess_action_ids, stock_levels
 
 router = APIRouter(tags=["mcp"])
@@ -142,7 +152,9 @@ def tool_list_locations(db: Session, args: dict) -> dict:
             for loc in rows
         ],
         "bins_without_location": bin_counts.get(None, 0),
-        "coach_bins": db.query(func.count(Bin.id)).filter(Bin.is_coach.is_(True)).scalar(),
+        "coach_bins": db.query(func.count(Bin.id))
+        .filter(Bin.is_coach.is_(True))
+        .scalar(),
     }
 
 
@@ -182,7 +194,9 @@ def tool_list_bins(db: Session, args: dict) -> dict:
         if include_contents:
             entry["contents"] = [
                 {**_item_dict(c.item), "quantity": c.quantity}
-                for c in sorted(stocked, key=lambda c: (-c.quantity, c.item.name.casefold()))
+                for c in sorted(
+                    stocked, key=lambda c: (-c.quantity, c.item.name.casefold())
+                )
             ]
         out.append(entry)
     return {"bins": out, "count": len(out)}
@@ -216,7 +230,9 @@ def tool_get_bin(db: Session, args: dict) -> dict:
                 "quantity": c.quantity,
                 "updated_at": _iso(c.updated_at),
             }
-            for c in sorted(b.contents, key=lambda c: (-c.quantity, c.item.name.casefold()))
+            for c in sorted(
+                b.contents, key=lambda c: (-c.quantity, c.item.name.casefold())
+            )
         ],
     }
 
@@ -232,8 +248,12 @@ def tool_list_items(db: Session, args: dict) -> dict:
         "items": [
             {
                 **_item_dict(i),
-                "min_quantity": policies[i.id].min_quantity if i.id in policies else None,
-                "target_quantity": policies[i.id].target_quantity if i.id in policies else None,
+                "min_quantity": (
+                    policies[i.id].min_quantity if i.id in policies else None
+                ),
+                "target_quantity": (
+                    policies[i.id].target_quantity if i.id in policies else None
+                ),
             }
             for i in items
         ],
@@ -302,7 +322,12 @@ def tool_inventory_totals(db: Session, args: dict) -> dict:
             continue
         e = per_item.setdefault(
             r.item_id,
-            {**_item_dict(r.item), "total_quantity": 0, "by_location": defaultdict(int), "bins": []},
+            {
+                **_item_dict(r.item),
+                "total_quantity": 0,
+                "by_location": defaultdict(int),
+                "bins": [],
+            },
         )
         if r.bin.is_coach:
             with_coaches[r.item_id] += r.quantity
@@ -311,7 +336,9 @@ def tool_inventory_totals(db: Session, args: dict) -> dict:
         if r.quantity > 0:
             loc_name = r.bin.location.name if r.bin.location else "(no location)"
             e["by_location"][loc_name] += r.quantity
-            e["bins"].append({"bin_id": r.bin_id, "bin_name": r.bin.name, "quantity": r.quantity})
+            e["bins"].append(
+                {"bin_id": r.bin_id, "bin_name": r.bin.name, "quantity": r.quantity}
+            )
 
     if include_zero:
         items_q = db.query(Item)
@@ -320,13 +347,22 @@ def tool_inventory_totals(db: Session, args: dict) -> dict:
                 continue
             per_item.setdefault(
                 item.id,
-                {**_item_dict(item), "total_quantity": 0, "by_location": {}, "bins": []},
+                {
+                    **_item_dict(item),
+                    "total_quantity": 0,
+                    "by_location": {},
+                    "bins": [],
+                },
             )
 
     totals = []
     for item_id, e in per_item.items():
         e["with_coaches_quantity"] = with_coaches.get(item_id, 0)
-        if not include_zero and e["total_quantity"] <= 0 and e["with_coaches_quantity"] <= 0:
+        if (
+            not include_zero
+            and e["total_quantity"] <= 0
+            and e["with_coaches_quantity"] <= 0
+        ):
             continue
         e["by_location"] = dict(e["by_location"])
         totals.append(e)
@@ -345,7 +381,9 @@ def tool_list_actions(db: Session, args: dict) -> dict:
 
 def _history_query(db: Session):
     return (
-        db.query(InventoryLog, User.username, ApiKey.label, Item.name, Bin.name, Action.name)
+        db.query(
+            InventoryLog, User.username, ApiKey.label, Item.name, Bin.name, Action.name
+        )
         .outerjoin(User, InventoryLog.user_id == User.id)
         .outerjoin(ApiKey, InventoryLog.api_key_id == ApiKey.id)
         .join(Item, InventoryLog.item_id == Item.id)
@@ -361,7 +399,8 @@ def _apply_date_range(q, from_date: date | None, to_date: date | None):
         q = q.filter(InventoryLog.timestamp >= datetime.combine(from_date, time.min))
     if to_date:
         q = q.filter(
-            InventoryLog.timestamp < datetime.combine(to_date, time.min) + timedelta(days=1)
+            InventoryLog.timestamp
+            < datetime.combine(to_date, time.min) + timedelta(days=1)
         )
     return q
 
@@ -388,7 +427,9 @@ def tool_inventory_history(db: Session, args: dict) -> dict:
 
     entries = []
     for log, username, key_label, item_name, bin_name, action_name in rows:
-        view = inventory_log_row_to_view(log, username, key_label, item_name, bin_name, action_name)
+        view = inventory_log_row_to_view(
+            log, username, key_label, item_name, bin_name, action_name
+        )
         entries.append(
             {
                 "timestamp": _iso(view.timestamp),
@@ -431,7 +472,9 @@ def tool_outstanding_checkouts(db: Session, args: dict) -> dict:
             ),
         }
 
-    since = _parse_date(args.get("since"), "since") or (date.today() - timedelta(days=90))
+    since = _parse_date(args.get("since"), "since") or (
+        date.today() - timedelta(days=90)
+    )
     q = (
         db.query(
             InventoryLog.item_id,
@@ -443,7 +486,9 @@ def tool_outstanding_checkouts(db: Session, args: dict) -> dict:
         .filter(InventoryLog.action_id.in_(checkout_ids + checkin_ids))
         # Only the storage side of coach transfers counts.
         .filter(InventoryLog.action_id != COACH_ACTION_ID)
-        .filter(InventoryLog.bin_id.notin_(db.query(Bin.id).filter(Bin.is_coach.is_(True))))
+        .filter(
+            InventoryLog.bin_id.notin_(db.query(Bin.id).filter(Bin.is_coach.is_(True)))
+        )
         .filter(InventoryLog.timestamp >= datetime.combine(since, time.min))
         .group_by(InventoryLog.item_id, InventoryLog.bin_id, InventoryLog.action_id)
     )
@@ -451,7 +496,13 @@ def tool_outstanding_checkouts(db: Session, args: dict) -> dict:
     for item_id, bin_id, action_id, total, last_ts in q.all():
         e = agg.setdefault(
             item_id,
-            {"out": 0, "in": 0, "last_checkout": None, "out_bins": defaultdict(int), "in_bins": defaultdict(int)},
+            {
+                "out": 0,
+                "in": 0,
+                "last_checkout": None,
+                "out_bins": defaultdict(int),
+                "in_bins": defaultdict(int),
+            },
         )
         amount = abs(int(total or 0))
         if action_id in checkout_ids:
@@ -463,9 +514,17 @@ def tool_outstanding_checkouts(db: Session, args: dict) -> dict:
             e["in"] += amount
             e["in_bins"][bin_id] += amount
 
-    items = {i.id: i for i in db.query(Item).filter(Item.id.in_(agg.keys())).all()} if agg else {}
+    items = (
+        {i.id: i for i in db.query(Item).filter(Item.id.in_(agg.keys())).all()}
+        if agg
+        else {}
+    )
     bin_ids = {b for e in agg.values() for b in (*e["out_bins"], *e["in_bins"])}
-    bins = {b.id: b for b in db.query(Bin).filter(Bin.id.in_(bin_ids)).all()} if bin_ids else {}
+    bins = (
+        {b.id: b for b in db.query(Bin).filter(Bin.id.in_(bin_ids)).all()}
+        if bin_ids
+        else {}
+    )
 
     def _bins(counts: dict[str, int]) -> list[dict]:
         return [
@@ -520,11 +579,14 @@ def tool_stock_status(db: Session, args: dict) -> dict:
     needs_only = bool(args.get("needs_order_only", False))
 
     levels = [
-        lv for lv in stock_levels(db)
+        lv
+        for lv in stock_levels(db)
         if not category or (lv["item"].category or "").lower() == category
     ]
     monitored = [lv for lv in levels if lv["status"]]
-    monitored.sort(key=lambda lv: (STATUSES.index(lv["status"]), lv["item"].name.lower()))
+    monitored.sort(
+        key=lambda lv: (STATUSES.index(lv["status"]), lv["item"].name.lower())
+    )
     counts = {s: sum(1 for lv in monitored if lv["status"] == s) for s in STATUSES}
 
     out = []
@@ -534,18 +596,24 @@ def tool_stock_status(db: Session, args: dict) -> dict:
         if needs_only and not lv["needs_order"]:
             continue
         order = lv["order"]
-        out.append({
-            **_item_dict(lv["item"]),
-            "status": lv["status"],
-            "needs_order": lv["needs_order"],
-            "available_quantity": lv["available"],
-            "min_quantity": lv["min_quantity"],
-            "target_quantity": lv["target_quantity"],
-            "suggested_order_quantity": lv["suggested_order_quantity"],
-            "on_order": {**order, "ordered_at": _iso(order["ordered_at"])} if order else None,
-            "with_coaches_quantity": lv["with_coaches"],
-            "bins": lv["bins"],
-        })
+        out.append(
+            {
+                **_item_dict(lv["item"]),
+                "status": lv["status"],
+                "needs_order": lv["needs_order"],
+                "available_quantity": lv["available"],
+                "min_quantity": lv["min_quantity"],
+                "target_quantity": lv["target_quantity"],
+                "suggested_order_quantity": lv["suggested_order_quantity"],
+                "on_order": (
+                    {**order, "ordered_at": _iso(order["ordered_at"])}
+                    if order
+                    else None
+                ),
+                "with_coaches_quantity": lv["with_coaches"],
+                "bins": lv["bins"],
+            }
+        )
     return {
         "items": out,
         "count": len(out),
@@ -573,15 +641,22 @@ def tool_list_coaches(db: Session, args: dict) -> dict:
     for b in sorted(rows, key=lambda b: b.name.lower()):
         if name and name not in b.name.lower():
             continue
-        held = sorted((c for c in b.contents if c.quantity > 0), key=lambda c: (-c.quantity, c.item.name.casefold()))
-        out.append({
-            "bin_id": b.id,
-            "name": b.name,
-            "notes": b.location_notes,
-            "updated_at": _iso(b.updated_at),
-            "total_units": sum(c.quantity for c in held),
-            "equipment": [{**_item_dict(c.item), "quantity": c.quantity} for c in held],
-        })
+        held = sorted(
+            (c for c in b.contents if c.quantity > 0),
+            key=lambda c: (-c.quantity, c.item.name.casefold()),
+        )
+        out.append(
+            {
+                "bin_id": b.id,
+                "name": b.name,
+                "notes": b.location_notes,
+                "updated_at": _iso(b.updated_at),
+                "total_units": sum(c.quantity for c in held),
+                "equipment": [
+                    {**_item_dict(c.item), "quantity": c.quantity} for c in held
+                ],
+            }
+        )
     return {"coaches": out, "count": len(out)}
 
 
@@ -599,9 +674,19 @@ TOOLS: dict[str, dict[str, Any]] = {
         "schema": {
             "type": "object",
             "properties": {
-                "location_id": {"type": "string", "description": "Only bins at this location id; empty string for bins with no location."},
-                "bin_type": {"type": "string", "enum": ["all", "storage", "coach"], "description": "Storage bins, coach bins, or all (default all)."},
-                "include_contents": {"type": "boolean", "description": "Include each bin's items (default true)."},
+                "location_id": {
+                    "type": "string",
+                    "description": "Only bins at this location id; empty string for bins with no location.",
+                },
+                "bin_type": {
+                    "type": "string",
+                    "enum": ["all", "storage", "coach"],
+                    "description": "Storage bins, coach bins, or all (default all).",
+                },
+                "include_contents": {
+                    "type": "boolean",
+                    "description": "Include each bin's items (default true).",
+                },
             },
         },
     },
@@ -642,7 +727,10 @@ TOOLS: dict[str, dict[str, Any]] = {
             "properties": {
                 "category": {"type": "string"},
                 "location_id": {"type": "string"},
-                "include_zero": {"type": "boolean", "description": "Also list catalog items with no stock (default false)."},
+                "include_zero": {
+                    "type": "boolean",
+                    "description": "Also list catalog items with no stock (default false).",
+                },
             },
         },
     },
@@ -662,7 +750,12 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "action_ids": {"type": "array", "items": {"type": "string"}},
                 "from_date": _DATE,
                 "to_date": _DATE,
-                "limit": {"type": "integer", "minimum": 1, "maximum": MAX_HISTORY_ROWS, "description": "Max entries (default 200)."},
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": MAX_HISTORY_ROWS,
+                    "description": "Max entries (default 200).",
+                },
             },
         },
     },
@@ -684,7 +777,10 @@ TOOLS: dict[str, dict[str, Any]] = {
         "schema": {
             "type": "object",
             "properties": {
-                "needs_order_only": {"type": "boolean", "description": "Only items that are out or low and not already on order (default false)."},
+                "needs_order_only": {
+                    "type": "boolean",
+                    "description": "Only items that are out or low and not already on order (default false).",
+                },
                 "status": {"type": "string", "enum": list(STATUSES)},
                 "category": {"type": "string"},
             },
@@ -696,7 +792,10 @@ TOOLS: dict[str, dict[str, Any]] = {
         "schema": {
             "type": "object",
             "properties": {
-                "name": {"type": "string", "description": "Filter by part of the coach's name."},
+                "name": {
+                    "type": "string",
+                    "description": "Filter by part of the coach's name.",
+                },
             },
         },
     },
@@ -769,7 +868,11 @@ def _handle_message(db: Session, msg: Any) -> dict | None:
 
     if method == "initialize":
         requested = params.get("protocolVersion")
-        version = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else LATEST_PROTOCOL_VERSION
+        version = (
+            requested
+            if requested in SUPPORTED_PROTOCOL_VERSIONS
+            else LATEST_PROTOCOL_VERSION
+        )
         return _rpc_result(
             msg_id,
             {
@@ -836,10 +939,14 @@ async def _serve(request: Request, db: Session, token: str | None) -> Response:
     try:
         payload = json.loads(await request.body() or b"null")
     except json.JSONDecodeError:
-        return JSONResponse(status_code=400, content=_rpc_error(None, -32700, "Parse error"))
+        return JSONResponse(
+            status_code=400, content=_rpc_error(None, -32700, "Parse error")
+        )
 
     if isinstance(payload, list):
-        replies = [r for r in (_handle_message(db, m) for m in payload) if r is not None]
+        replies = [
+            r for r in (_handle_message(db, m) for m in payload) if r is not None
+        ]
         return JSONResponse(replies) if replies else Response(status_code=202)
 
     reply = _handle_message(db, payload)
@@ -880,4 +987,3 @@ def mcp_no_stream() -> Response:
 @router.delete("/mcp/k/{api_key}")
 def mcp_no_stream_key(api_key: str) -> Response:
     return _no_stream()
-

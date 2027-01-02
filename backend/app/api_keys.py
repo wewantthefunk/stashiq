@@ -6,7 +6,9 @@ API_KEY_PREFIX = "stiq_"
 
 
 def api_key_pepper() -> str:
-    return os.getenv("API_KEY_PEPPER") or os.getenv("JWT_SECRET", "dev-change-me-in-production")
+    return os.getenv("API_KEY_PEPPER") or os.getenv(
+        "JWT_SECRET", "dev-change-me-in-production"
+    )
 
 
 def generate_api_key_plaintext() -> str:

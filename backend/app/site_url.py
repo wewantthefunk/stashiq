@@ -1,4 +1,5 @@
 """Resolve the public site URL used in QR codes (PUBLIC_URL overrides FRONTEND_BASE_URL)."""
+
 import os
 
 

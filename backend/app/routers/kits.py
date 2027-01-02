@@ -33,9 +33,13 @@ def _get(db: Session, kit_id: UUID) -> Kit:
 def _save(db: Session, kit: Kit, body: KitWrite) -> KitRead:
     clash = db.query(Kit).filter(func.lower(Kit.name) == body.name.lower()).first()
     if clash is not None and clash.id != kit.id:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"A kit named {clash.name} already exists")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"A kit named {clash.name} already exists"
+        )
     wanted = {line.item_id: line.quantity for line in body.items}
-    if db.query(func.count(Item.id)).filter(Item.id.in_(wanted)).scalar() != len(wanted):
+    if db.query(func.count(Item.id)).filter(Item.id.in_(wanted)).scalar() != len(
+        wanted
+    ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
 
     kit.name = body.name
