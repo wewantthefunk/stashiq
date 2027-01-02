@@ -9,7 +9,14 @@ from app.auth import AuthContext, get_auth_context
 from app.database import get_db
 from app.models import Action, Bin, InventoryLog, Item, Kit
 from app.routers.bins import _bin_summary
-from app.schemas import BinSummary, CoachCreate, CoachIssue, CoachRemove, CoachReturn, TransferLine
+from app.schemas import (
+    BinSummary,
+    CoachCreate,
+    CoachIssue,
+    CoachRemove,
+    CoachReturn,
+    TransferLine,
+)
 from app.stock import (
     checkin_action,
     checkout_action,
@@ -42,7 +49,8 @@ def _lines(db: Session, lines: list[TransferLine]) -> list[TransferLine]:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
     # Fixed order keeps concurrent transfers from deadlocking.
     return sorted(
-        lines, key=lambda line: (str(line.item_id), getattr(line, "from_bin_id", None) or "")
+        lines,
+        key=lambda line: (str(line.item_id), getattr(line, "from_bin_id", None) or ""),
     )
 
 
@@ -63,7 +71,9 @@ def create_coach(
         .first()
     )
     if duplicate:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"{duplicate.name} already exists")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"{duplicate.name} already exists"
+        )
     row = Bin(
         id=_next_coach_id(db),
         name=body.name,
@@ -100,13 +110,21 @@ def issue_to_coach(
     for line in lines:
         source = sources.get(line.from_bin_id)
         if source:
-            move_stock(db, ctx, source, line.item_id, -line.quantity, out_act,
-                       _note(f"Issued to {coach.name}", notes))
+            move_stock(
+                db,
+                ctx,
+                source,
+                line.item_id,
+                -line.quantity,
+                out_act,
+                _note(f"Issued to {coach.name}", notes),
+            )
             note = f"Issued from {source.name} ({source.id})"
         else:
             note = "Previously issued (recorded without taking from storage)"
-        move_stock(db, ctx, coach, line.item_id, line.quantity, coach_act,
-                   _note(note, notes))
+        move_stock(
+            db, ctx, coach, line.item_id, line.quantity, coach_act, _note(note, notes)
+        )
     db.commit()
 
 
@@ -123,10 +141,24 @@ def return_from_coach(
     coach_act = coach_action(db)
     in_act = checkin_action(db)
     for line in lines:
-        move_stock(db, ctx, coach, line.item_id, -line.quantity, coach_act,
-                   _note(f"Returned to {dest.name} ({dest.id})", body.notes))
-        move_stock(db, ctx, dest, line.item_id, line.quantity, in_act,
-                   _note(f"Returned by {coach.name}", body.notes))
+        move_stock(
+            db,
+            ctx,
+            coach,
+            line.item_id,
+            -line.quantity,
+            coach_act,
+            _note(f"Returned to {dest.name} ({dest.id})", body.notes),
+        )
+        move_stock(
+            db,
+            ctx,
+            dest,
+            line.item_id,
+            line.quantity,
+            in_act,
+            _note(f"Returned by {coach.name}", body.notes),
+        )
     db.commit()
 
 
@@ -148,6 +180,13 @@ def remove_from_coach(
             status.HTTP_400_BAD_REQUEST, "Use Return to check equipment back in"
         )
     for line in _lines(db, body.items):
-        move_stock(db, ctx, coach, line.item_id, -line.quantity, action.id,
-                   _note(f"Removed: {action.name}", body.notes))
+        move_stock(
+            db,
+            ctx,
+            coach,
+            line.item_id,
+            -line.quantity,
+            action.id,
+            _note(f"Removed: {action.name}", body.notes),
+        )
     db.commit()

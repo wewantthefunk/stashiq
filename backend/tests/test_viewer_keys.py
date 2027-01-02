@@ -31,11 +31,17 @@ def stocked(client, auth_headers, inventory_action):
         headers=admin_headers,
     )
     item = client.post(
-        "/api/items", json={"name": "Agility cone", "category": "Field"}, headers=admin_headers
+        "/api/items",
+        json={"name": "Agility cone", "category": "Field"},
+        headers=admin_headers,
     ).json()
     adj = client.post(
         "/api/bins/B1/adjust",
-        json={"item_id": item["id"], "change_amount": 12, "action_id": inventory_action},
+        json={
+            "item_id": item["id"],
+            "change_amount": 12,
+            "action_id": inventory_action,
+        },
         headers=admin_headers,
     )
     assert adj.status_code == 200
@@ -58,7 +64,9 @@ def test_viewer_can_read(client, auth_headers, stocked):
         assert client.get(path, headers=viewer).status_code == 200, path
 
 
-def test_viewer_cannot_adjust_inventory(client, db_session, auth_headers, stocked, inventory_action):
+def test_viewer_cannot_adjust_inventory(
+    client, db_session, auth_headers, stocked, inventory_action
+):
     admin_headers, _ = auth_headers
     viewer = _make_key(client, admin_headers)
     before_logs = db_session.query(InventoryLog).count()
@@ -66,7 +74,11 @@ def test_viewer_cannot_adjust_inventory(client, db_session, auth_headers, stocke
     for change in (-3, 5):
         denied = client.post(
             "/api/bins/B1/adjust",
-            json={"item_id": stocked["id"], "change_amount": change, "action_id": inventory_action},
+            json={
+                "item_id": stocked["id"],
+                "change_amount": change,
+                "action_id": inventory_action,
+            },
             headers=viewer,
         )
         assert denied.status_code == 403
@@ -84,8 +96,13 @@ def test_viewer_blocked_on_every_write_route(client, auth_headers, stocked):
     viewer = _make_key(client, admin_headers)
     # Public routes (no login): sign-in, forgot password, accepting an invite,
     # first-admin bootstrap (covered by test_register_bootstrap.py).
-    public = {"/api/auth/login", "/api/auth/forgot-password", "/api/auth/invite",
-              "/api/auth/invite/accept", "/api/auth/register"}
+    public = {
+        "/api/auth/login",
+        "/api/auth/forgot-password",
+        "/api/auth/invite",
+        "/api/auth/invite/accept",
+        "/api/auth/register",
+    }
 
     checked = 0
     for route in app.routes:
@@ -108,8 +125,15 @@ def test_viewer_blocked_on_every_write_route(client, auth_headers, stocked):
     assert checked >= 15
 
     # Nothing changed.
-    assert client.get("/api/bins/B1", headers=admin_headers).json()["contents"][0]["quantity"] == 12
-    assert any(b["id"] == "B1" for b in client.get("/api/bins", headers=admin_headers).json())
+    assert (
+        client.get("/api/bins/B1", headers=admin_headers).json()["contents"][0][
+            "quantity"
+        ]
+        == 12
+    )
+    assert any(
+        b["id"] == "B1" for b in client.get("/api/bins", headers=admin_headers).json()
+    )
 
 
 def test_operator_key_can_still_adjust(client, auth_headers, stocked, inventory_action):
@@ -117,7 +141,11 @@ def test_operator_key_can_still_adjust(client, auth_headers, stocked, inventory_
     operator = _make_key(client, admin_headers, role="operator", label="Coach phone")
     ok = client.post(
         "/api/bins/B1/adjust",
-        json={"item_id": stocked["id"], "change_amount": -1, "action_id": inventory_action},
+        json={
+            "item_id": stocked["id"],
+            "change_amount": -1,
+            "action_id": inventory_action,
+        },
         headers=operator,
     )
     assert ok.status_code == 200

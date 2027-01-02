@@ -23,7 +23,12 @@ def guess_action_ids(db: Session) -> tuple[list[str], list[str]]:
     for a in db.query(Action).order_by(Action.id).all():
         if a.id == COACH_ACTION_ID:
             continue
-        text = f"{a.id} {a.name}".lower().replace("-", "").replace("_", "").replace(" ", "")
+        text = (
+            f"{a.id} {a.name}".lower()
+            .replace("-", "")
+            .replace("_", "")
+            .replace(" ", "")
+        )
         if "checkout" in text or "checkedout" in text:
             out_ids.append(a.id)
         elif "checkin" in text or "checkedin" in text or "return" in text:

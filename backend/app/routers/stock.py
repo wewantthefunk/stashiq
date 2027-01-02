@@ -35,7 +35,9 @@ def _locked_policy(db: Session, item_id: UUID) -> StockPolicy | None:
 def _require_policy(db: Session, item_id: UUID) -> StockPolicy:
     policy = _locked_policy(db, item_id)
     if policy is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Set a minimum for this item first")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Set a minimum for this item first"
+        )
     return policy
 
 
@@ -55,7 +57,8 @@ def list_stock(db: DB, _: Ctx):
 def set_thresholds(item_id: UUID, body: StockThresholds, db: DB, _: Ctx):
     if body.target_quantity is not None and body.target_quantity <= body.min_quantity:
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "Restock target must be higher than the minimum"
+            status.HTTP_400_BAD_REQUEST,
+            "Restock target must be higher than the minimum",
         )
     policy = _locked_policy(db, item_id)
     if policy is None:

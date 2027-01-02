@@ -70,9 +70,7 @@ def accept_invite(
     user.invite_token = None
     user.invite_token_expires = None
     db.commit()
-    token = create_access_token(
-        user_id=user.id, username=user.username, role=user.role
-    )
+    token = create_access_token(user_id=user.id, username=user.username, role=user.role)
     return Token(access_token=token)
 
 
@@ -95,7 +93,9 @@ def register_user(
         )
 
     try:
-        email = _normalize_email(str(TypeAdapter(EmailStr).validate_python(body.username)))
+        email = _normalize_email(
+            str(TypeAdapter(EmailStr).validate_python(body.username))
+        )
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -116,9 +116,7 @@ def register_user(
     db.add(user)
     db.commit()
     db.refresh(user)
-    token = create_access_token(
-        user_id=user.id, username=user.username, role=user.role
-    )
+    token = create_access_token(user_id=user.id, username=user.username, role=user.role)
     return Token(access_token=token)
 
 
@@ -187,7 +185,5 @@ def login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Set your password using the invite link sent to your email",
         )
-    token = create_access_token(
-        user_id=user.id, username=user.username, role=user.role
-    )
+    token = create_access_token(user_id=user.id, username=user.username, role=user.role)
     return Token(access_token=token)

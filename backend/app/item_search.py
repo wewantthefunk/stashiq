@@ -118,9 +118,7 @@ def item_matches_tokens_fuzzy(item: Item, tokens: Sequence[str]) -> bool:
     return all(token_fuzzy_matches(t, haystack, words) for t in tokens)
 
 
-def classify_item_match(
-    item: Item, tokens: Sequence[str]
-) -> MatchKind | None:
+def classify_item_match(item: Item, tokens: Sequence[str]) -> MatchKind | None:
     if item_matches_tokens_exact(item, tokens):
         return "exact"
     if item_matches_tokens_fuzzy(item, tokens):
@@ -133,10 +131,7 @@ def find_matching_items(
 ) -> dict[uuid.UUID, MatchKind]:
     """Items with stock in at least one bin, labeled exact vs fuzzy."""
     items = (
-        db.query(Item)
-        .join(BinContent, BinContent.item_id == Item.id)
-        .distinct()
-        .all()
+        db.query(Item).join(BinContent, BinContent.item_id == Item.id).distinct().all()
     )
     matched: dict[uuid.UUID, MatchKind] = {}
     for item in items:

@@ -59,9 +59,7 @@ def list_bins(
         .distinct()
         .all()
     }
-    return [
-        _bin_summary(b, is_empty=b.id not in stocked_ids) for b in rows
-    ]
+    return [_bin_summary(b, is_empty=b.id not in stocked_ids) for b in rows]
 
 
 @router.post("", response_model=BinSummary, status_code=status.HTTP_201_CREATED)
@@ -101,7 +99,9 @@ def delete_bin(
 ):
     bin_row = db.get(Bin, bin_id)
     if bin_row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bin not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Bin not found"
+        )
 
     if _bin_has_stock(db, bin_id):
         raise HTTPException(
@@ -122,7 +122,9 @@ def update_bin(
 ):
     bin_row = db.get(Bin, bin_id)
     if bin_row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bin not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Bin not found"
+        )
 
     if "location_id" in body.model_fields_set:
         lid = body.location_id
@@ -165,7 +167,9 @@ def get_bin(
         .first()
     )
     if bin_row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bin not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Bin not found"
+        )
 
     contents = [
         {
@@ -202,7 +206,9 @@ def bin_qr_code(
 ):
     bin_row = db.get(Bin, bin_id)
     if bin_row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bin not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Bin not found"
+        )
 
     url = bin_deep_link(bin_id)
     img = qrcode.make(url)

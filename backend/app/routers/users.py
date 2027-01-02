@@ -33,7 +33,9 @@ def list_users(
     return [UserListEntry.from_user(u) for u in rows]
 
 
-@router.post("", response_model=UserCreatedResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=UserCreatedResponse, status_code=status.HTTP_201_CREATED
+)
 def create_user(
     body: UserAdminCreate,
     db: Annotated[Session, Depends(get_db)],
@@ -78,7 +80,9 @@ def resend_invite(
     """Resend an invite or, if the user already has a password, send a reset link."""
     user = db.get(User, user_id)
     if user is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
     token = issue_password_link(user) if user.password_set else issue_invite(user)
     db.commit()
     db.refresh(user)
@@ -108,7 +112,9 @@ def update_user(
     assert admin is not None
     user = db.get(User, user_id)
     if user is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
 
     if body.role is not None:
         if user.id == admin.id and body.role != "admin":
@@ -152,7 +158,9 @@ def delete_user(
     assert admin is not None
     user = db.get(User, user_id)
     if user is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
 
     if user.id == admin.id:
         raise HTTPException(

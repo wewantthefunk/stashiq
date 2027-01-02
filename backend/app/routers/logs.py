@@ -22,6 +22,8 @@ def list_logs(
 ):
     rows = query_log_rows(db, bin_id=bin_id, user_id=user_id, limit=limit)
     return [
-        inventory_log_row_to_view(log, username, api_key_label, item_name, bin_name, action_name)
+        inventory_log_row_to_view(
+            log, username, api_key_label, item_name, bin_name, action_name
+        )
         for log, username, api_key_label, item_name, bin_name, action_name in rows
     ]

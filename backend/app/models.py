@@ -1,7 +1,15 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, false
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -86,9 +94,7 @@ class StockPolicy(Base):
 
     __tablename__ = "stock_policies"
 
-    item_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("items.id"), primary_key=True
-    )
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("items.id"), primary_key=True)
     min_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     target_quantity: Mapped[int | None] = mapped_column(Integer, nullable=True)
     on_order_quantity: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
@@ -149,7 +155,9 @@ class ApiKey(Base):
     label: Mapped[str] = mapped_column(String(255), nullable=False)
     key_prefix: Mapped[str] = mapped_column(String(24), nullable=False)
     key_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
-    role: Mapped[str] = mapped_column(String(16), nullable=False)  # admin | operator | viewer
+    role: Mapped[str] = mapped_column(
+        String(16), nullable=False
+    )  # admin | operator | viewer
     created_by_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id"), nullable=False
     )

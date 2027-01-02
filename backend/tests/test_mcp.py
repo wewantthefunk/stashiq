@@ -7,7 +7,9 @@ from app.models import BinContent, InventoryLog
 
 def _key(client, admin_headers, role="viewer"):
     resp = client.post(
-        "/api/api-keys", json={"label": f"mcp-{role}", "role": role}, headers=admin_headers
+        "/api/api-keys",
+        json={"label": f"mcp-{role}", "role": role},
+        headers=admin_headers,
     )
     assert resp.status_code == 201
     return resp.json()["token"]
@@ -25,7 +27,9 @@ def _rpc(client, token, method, params=None, msg_id=1, via_path=False):
 
 
 def _call(client, token, name, arguments=None):
-    resp = _rpc(client, token, "tools/call", {"name": name, "arguments": arguments or {}})
+    resp = _rpc(
+        client, token, "tools/call", {"name": name, "arguments": arguments or {}}
+    )
     assert resp.status_code == 200, resp.text
     result = resp.json()["result"]
     assert result["isError"] is False, result
@@ -40,13 +44,35 @@ def world(client, auth_headers):
         {"id": "CHECKOUT", "name": "Checked out for class"},
         {"id": "CHECKIN", "name": "Checked back in"},
     ):
-        assert client.post("/api/actions", json=action, headers=admin).status_code == 201
-    client.post("/api/locations", json={"id": "VAN", "name": "Van", "address": "Truck"}, headers=admin)
-    client.post("/api/locations", json={"id": "UNIT", "name": "Storage unit", "address": "Bel Air"}, headers=admin)
-    client.post("/api/bins", json={"id": "B1", "name": "Cones", "location_id": "VAN"}, headers=admin)
-    client.post("/api/bins", json={"id": "B2", "name": "Spares", "location_id": "UNIT"}, headers=admin)
-    cone = client.post("/api/items", json={"name": "Agility cone", "category": "Field"}, headers=admin).json()
-    ball = client.post("/api/items", json={"name": "Soccer ball", "category": "Balls"}, headers=admin).json()
+        assert (
+            client.post("/api/actions", json=action, headers=admin).status_code == 201
+        )
+    client.post(
+        "/api/locations",
+        json={"id": "VAN", "name": "Van", "address": "Truck"},
+        headers=admin,
+    )
+    client.post(
+        "/api/locations",
+        json={"id": "UNIT", "name": "Storage unit", "address": "Bel Air"},
+        headers=admin,
+    )
+    client.post(
+        "/api/bins",
+        json={"id": "B1", "name": "Cones", "location_id": "VAN"},
+        headers=admin,
+    )
+    client.post(
+        "/api/bins",
+        json={"id": "B2", "name": "Spares", "location_id": "UNIT"},
+        headers=admin,
+    )
+    cone = client.post(
+        "/api/items", json={"name": "Agility cone", "category": "Field"}, headers=admin
+    ).json()
+    ball = client.post(
+        "/api/items", json={"name": "Soccer ball", "category": "Balls"}, headers=admin
+    ).json()
 
     def adjust(bin_id, item, amount, action):
         r = client.post(
@@ -70,7 +96,11 @@ def test_handshake_and_tool_list(client, world):
         client,
         token,
         "initialize",
-        {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}},
+        {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "t", "version": "1"},
+        },
     )
     assert init.status_code == 200
     body = init.json()["result"]
@@ -87,13 +117,23 @@ def test_handshake_and_tool_list(client, world):
     tools = _rpc(client, token, "tools/list").json()["result"]["tools"]
     names = {t["name"] for t in tools}
     assert names == {
-        "list_locations", "list_bins", "get_bin", "list_items", "search_items",
-        "inventory_totals", "list_actions", "inventory_history", "outstanding_checkouts",
-        "stock_status", "list_coaches",
+        "list_locations",
+        "list_bins",
+        "get_bin",
+        "list_items",
+        "search_items",
+        "inventory_totals",
+        "list_actions",
+        "inventory_history",
+        "outstanding_checkouts",
+        "stock_status",
+        "list_coaches",
     }
     assert all(t["annotations"]["readOnlyHint"] for t in tools)
     # No tool name suggests a write.
-    assert not any(w in n for n in names for w in ("adjust", "create", "update", "delete", "set_"))
+    assert not any(
+        w in n for n in names for w in ("adjust", "create", "update", "delete", "set_")
+    )
 
 
 def test_unknown_protocol_version_falls_back(client, world):
@@ -110,7 +150,12 @@ def test_key_in_path_works(client, world):
 def test_auth_rules(client, world, auth_headers):
     admin = world["admin"]
     # No key
-    assert client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}).status_code == 401
+    assert (
+        client.post(
+            "/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        ).status_code
+        == 401
+    )
     # Bad key
     assert _rpc(client, "stiq_nope", "ping").status_code == 401
     # Login JWT refused
@@ -120,7 +165,9 @@ def test_auth_rules(client, world, auth_headers):
     assert _rpc(client, _key(client, admin, "operator"), "ping").status_code == 403
     assert _rpc(client, _key(client, admin, "admin"), "ping").status_code == 403
     # Revoked viewer key refused
-    created = client.post("/api/api-keys", json={"label": "old", "role": "viewer"}, headers=admin).json()
+    created = client.post(
+        "/api/api-keys", json={"label": "old", "role": "viewer"}, headers=admin
+    ).json()
     client.delete(f"/api/api-keys/{created['id']}", headers=admin)
     assert _rpc(client, created["token"], "ping").status_code == 401
     # Valid viewer key OK
@@ -163,7 +210,11 @@ def test_totals(client, world):
 def test_history_filters(client, world):
     t = world["token"]
     hist = _call(client, t, "inventory_history", {"item_id": world["ball"]["id"]})
-    assert [e["action_id"] for e in hist["entries"]] == ["CHECKIN", "CHECKOUT", "RESTOCK"]
+    assert [e["action_id"] for e in hist["entries"]] == [
+        "CHECKIN",
+        "CHECKOUT",
+        "RESTOCK",
+    ]
     only_out = _call(client, t, "inventory_history", {"action_ids": ["CHECKOUT"]})
     assert only_out["count"] == 1 and only_out["entries"][0]["change_amount"] == -4
     future = _call(client, t, "inventory_history", {"from_date": "2999-01-01"})
@@ -180,7 +231,9 @@ def test_outstanding_checkouts(client, world):
     row = out["outstanding"][0]
     assert row["item_name"] == "Soccer ball"
     assert (row["checked_out"], row["checked_in"], row["still_out"]) == (4, 1, 3)
-    assert row["checked_out_from"] == [{"bin_id": "B1", "bin_name": "Cones", "quantity": 4}]
+    assert row["checked_out_from"] == [
+        {"bin_id": "B1", "bin_name": "Cones", "quantity": 4}
+    ]
 
 
 def test_returns_to_a_different_bin_still_count(client, world):
@@ -197,9 +250,19 @@ def test_returns_to_a_different_bin_still_count(client, world):
 
 
 def test_bad_arguments_are_tool_errors(client, world):
-    r = _rpc(client, world["token"], "tools/call", {"name": "inventory_history", "arguments": {"from_date": "soon"}})
+    r = _rpc(
+        client,
+        world["token"],
+        "tools/call",
+        {"name": "inventory_history", "arguments": {"from_date": "soon"}},
+    )
     assert r.json()["result"]["isError"] is True
-    r = _rpc(client, world["token"], "tools/call", {"name": "adjust_inventory", "arguments": {}})
+    r = _rpc(
+        client,
+        world["token"],
+        "tools/call",
+        {"name": "adjust_inventory", "arguments": {}},
+    )
     assert r.json()["error"]["code"] == -32602
     r = _rpc(client, world["token"], "resources/write")
     assert r.json()["error"]["code"] == -32601
@@ -208,20 +271,33 @@ def test_bad_arguments_are_tool_errors(client, world):
 def test_tools_never_change_data(client, db_session, world):
     db_session.expire_all()
     before = (
-        sorted((c.bin_id, str(c.item_id), c.quantity) for c in db_session.query(BinContent).all()),
+        sorted(
+            (c.bin_id, str(c.item_id), c.quantity)
+            for c in db_session.query(BinContent).all()
+        ),
         db_session.query(InventoryLog).count(),
     )
     t = world["token"]
     for name, args in (
-        ("list_locations", {}), ("list_bins", {}), ("get_bin", {"bin_id": "B1"}),
-        ("list_items", {}), ("search_items", {"query": "ball"}), ("inventory_totals", {"include_zero": True}),
-        ("list_actions", {}), ("inventory_history", {}), ("outstanding_checkouts", {}),
-        ("stock_status", {}), ("list_coaches", {}),
+        ("list_locations", {}),
+        ("list_bins", {}),
+        ("get_bin", {"bin_id": "B1"}),
+        ("list_items", {}),
+        ("search_items", {"query": "ball"}),
+        ("inventory_totals", {"include_zero": True}),
+        ("list_actions", {}),
+        ("inventory_history", {}),
+        ("outstanding_checkouts", {}),
+        ("stock_status", {}),
+        ("list_coaches", {}),
     ):
         _call(client, t, name, args)
     db_session.expire_all()
     after = (
-        sorted((c.bin_id, str(c.item_id), c.quantity) for c in db_session.query(BinContent).all()),
+        sorted(
+            (c.bin_id, str(c.item_id), c.quantity)
+            for c in db_session.query(BinContent).all()
+        ),
         db_session.query(InventoryLog).count(),
     )
     assert before == after
